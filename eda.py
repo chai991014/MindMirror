@@ -1,10 +1,8 @@
 import os
-import sys
-from datetime import datetime
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import seaborn as sns
+from utils import setup_logger
 
 # Configure paths
 DATA_DIR = r"C:\Users\JY\Desktop\MindMirror\dataset\dataset_local"
@@ -27,30 +25,7 @@ sns.set_theme(style="whitegrid", palette="muted")
 plt.rcParams["figure.autolayout"] = True
 
 
-class DualLogger(object):
-    def __init__(self, filename):
-        self.terminal = sys.stdout
-        self.log = open(filename, "w", encoding="utf-8")
-
-    def write(self, message):
-        self.terminal.write(message)
-        self.log.write(message)
-        self.log.flush()
-
-    def flush(self):
-        self.terminal.flush()
-        self.log.flush()
-
-
-def setup_logger(output_dir, file_name):
-    os.makedirs(output_dir, exist_ok=True)
-    log_file_path = os.path.join(output_dir, f"log_{file_name}.txt")
-    sys.stdout = DualLogger(log_file_path)
-    return log_file_path
-
-
-timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-setup_logger(OUTPUT_DIR,f"EDA_{timestamp}")
+setup_logger(OUTPUT_DIR,f"EDA")
 
 
 def run_eda(csv_path: str):
