@@ -1,0 +1,25 @@
+=================================================================
+ TRAINING ACOUSTIC-LEXICAL BOTTLENECK MLP | Device: cuda 
+=================================================================
+[✓] Concatenated shapes -> train: (6000, 856), val: (2000, 856), test: (2000, 856)
+[✓] OCEAN targets       -> ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'] (shape: 5)
+    Epoch 01/80 | Train MSE: 0.06802 | Val MSE: 0.01944 | Best: 0.01944 (ep 1)
+    Epoch 02/80 | Train MSE: 0.02657 | Val MSE: 0.01738 | Best: 0.01738 (ep 2)
+    Epoch 03/80 | Train MSE: 0.02171 | Val MSE: 0.01716 | Best: 0.01716 (ep 3)
+    Epoch 04/80 | Train MSE: 0.02001 | Val MSE: 0.01706 | Best: 0.01706 (ep 4)
+    Epoch 07/80 | Train MSE: 0.01802 | Val MSE: 0.01646 | Best: 0.01646 (ep 7)
+    Epoch 08/80 | Train MSE: 0.01733 | Val MSE: 0.01638 | Best: 0.01638 (ep 8)
+    Epoch 09/80 | Train MSE: 0.01707 | Val MSE: 0.01631 | Best: 0.01631 (ep 9)
+    Epoch 10/80 | Train MSE: 0.01660 | Val MSE: 0.01683 | Best: 0.01631 (ep 9)
+    Epoch 11/80 | Train MSE: 0.01624 | Val MSE: 0.01628 | Best: 0.01628 (ep 11)
+    Epoch 12/80 | Train MSE: 0.01595 | Val MSE: 0.01626 | Best: 0.01626 (ep 12)
+    Epoch 20/80 | Train MSE: 0.01238 | Val MSE: 0.01671 | Best: 0.01626 (ep 12)
+[*] Early stopping at epoch 24 (no improvement for 12 epochs).
+    - openness           | Val MSE: 0.01546 | Val MAE: 0.09839
+    - conscientiousness  | Val MSE: 0.01828 | Val MAE: 0.10810
+    - extraversion       | Val MSE: 0.01653 | Val MAE: 0.10329
+    - agreeableness      | Val MSE: 0.01436 | Val MAE: 0.09505
+    - neuroticism        | Val MSE: 0.01666 | Val MAE: 0.10291
+[✓] Best Epoch: 12 | Overall Val MSE: 0.01626 | Overall Val MAE: 0.10155
+[✓] Saved checkpoint : C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\checkpoints\bottleneck_mlp.pt
+[✓] Saved predictions: C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\predictions\preds_bottleneck_mlp.npz

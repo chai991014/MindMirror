@@ -1,0 +1,42 @@
+{
+  "model_name": "decision_late_fusion",
+  "fusion_type": "decision_level_averaging",
+  "acoustic_model": "unimodal_acoustic_lgbm",
+  "linguistic_model": "unimodal_linguistic_lgbm",
+  "weights": {
+    "acoustic": 0.5,
+    "linguistic": 0.5
+  },
+  "seed": 42,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "overall_val_mse": 0.01651955209672451,
+  "overall_val_mae": 0.10257913917303085,
+  "per_trait_val": {
+    "openness": {
+      "val_mse": 0.016093410551548004,
+      "val_mae": 0.10070867091417313
+    },
+    "conscientiousness": {
+      "val_mse": 0.018442729488015175,
+      "val_mae": 0.10948594659566879
+    },
+    "extraversion": {
+      "val_mse": 0.016807910054922104,
+      "val_mae": 0.10367023944854736
+    },
+    "agreeableness": {
+      "val_mse": 0.014027712866663933,
+      "val_mae": 0.09346075356006622
+    },
+    "neuroticism": {
+      "val_mse": 0.017226003110408783,
+      "val_mae": 0.10557008534669876
+    }
+  }
+}

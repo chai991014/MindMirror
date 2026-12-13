@@ -1,0 +1,13 @@
+=================================================================
+ TRAINING UNIMODAL LINGUISTIC BASELINE (LIGHTGBM) 
+=================================================================
+[✓] Lexical shapes -> train: (6000, 768), val: (2000, 768), test: (2000, 768)
+[✓] OCEAN targets  -> ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'] (shape: 5)
+    - openness           | Val MSE: 0.02027 | Val MAE: 0.11372
+    - conscientiousness  | Val MSE: 0.02218 | Val MAE: 0.11992
+    - extraversion       | Val MSE: 0.02109 | Val MAE: 0.11663
+    - agreeableness      | Val MSE: 0.01606 | Val MAE: 0.09994
+    - neuroticism        | Val MSE: 0.02198 | Val MAE: 0.11965
+[✓] Overall Val MSE: 0.02032 | Overall Val MAE: 0.11397
+[✓] Saved checkpoint : C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\checkpoints\unimodal_linguistic_lgbm.pkl
+[✓] Saved predictions: C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\predictions\preds_unimodal_linguistic_lgbm.npz

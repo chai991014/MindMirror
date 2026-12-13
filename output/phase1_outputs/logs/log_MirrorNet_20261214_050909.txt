@@ -1,0 +1,22 @@
+=================================================================
+ TRAINING MIRRORNET | Device: cuda 
+=================================================================
+[✓] Acoustic shapes   -> train: (6000, 88), val: (2000, 88), test: (2000, 88)
+[✓] Linguistic shapes -> train: (6000, 768), val: (2000, 768), test: (2000, 768)
+[✓] OCEAN targets     -> ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'] (shape: 5)
+    Epoch 01/80 | Train Total: 0.39714 (MSE: 0.05774, CCC: 0.67520, w_gate: 0.0400) | Val MSE: 0.02320 | Best: 0.02320 (ep 1)
+    Epoch 02/80 | Train Total: 0.29543 (MSE: 0.02437, CCC: 0.54083, w_gate: 0.0300) | Val MSE: 0.02157 | Best: 0.02157 (ep 2)
+    Epoch 03/80 | Train Total: 0.26699 (MSE: 0.02167, CCC: 0.48974, w_gate: 0.0200) | Val MSE: 0.02103 | Best: 0.02103 (ep 3)
+    Epoch 04/80 | Train Total: 0.25269 (MSE: 0.02079, CCC: 0.46338, w_gate: 0.0100) | Val MSE: 0.02025 | Best: 0.02025 (ep 4)
+    Epoch 08/80 | Train Total: 0.20371 (MSE: 0.01686, CCC: 0.37369, w_gate: 0.0000) | Val MSE: 0.01928 | Best: 0.01928 (ep 8)
+    Epoch 10/80 | Train Total: 0.18150 (MSE: 0.01494, CCC: 0.33310, w_gate: 0.0000) | Val MSE: 0.02184 | Best: 0.01928 (ep 8)
+    Epoch 20/80 | Train Total: 0.10063 (MSE: 0.00824, CCC: 0.18477, w_gate: 0.0000) | Val MSE: 0.02140 | Best: 0.01928 (ep 8)
+[*] Early stopping at epoch 20 (no improvement for 12 epochs).
+    - openness           | Val MSE: 0.01838 | Val MAE: 0.10644 | Val AcShare:  32.4% | Val LingShare:  67.6%
+    - conscientiousness  | Val MSE: 0.02065 | Val MAE: 0.11490 | Val AcShare:  35.4% | Val LingShare:  64.6%
+    - extraversion       | Val MSE: 0.01974 | Val MAE: 0.11223 | Val AcShare:  35.8% | Val LingShare:  64.2%
+    - agreeableness      | Val MSE: 0.01702 | Val MAE: 0.10278 | Val AcShare:  31.2% | Val LingShare:  68.8%
+    - neuroticism        | Val MSE: 0.02061 | Val MAE: 0.11317 | Val AcShare:  37.8% | Val LingShare:  62.2%
+[✓] Best Epoch: 8 | Overall Val MSE: 0.01928 | Overall Val MAE: 0.10990
+[✓] Saved checkpoint : C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\checkpoints\mirrornet.pt
+[✓] Saved predictions: C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\predictions\preds_mirrornet.npz

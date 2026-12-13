@@ -1,0 +1,87 @@
+============================================================
+LOADING DATA: C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\dataset_master.csv
+============================================================
+
+[1] DATASET OVERVIEW
+Total rows: 10000, Total columns: 13
+
+Column Info & Missing Values:
+                  Data Type  Non-Null Count  Null Count  Null %
+split                   str           10000           0    0.00
+video_id                str           10000           0    0.00
+audio_path              str           10000           0    0.00
+transcription           str            9984          16    0.16
+filename                str           10000           0    0.00
+video_path              str           10000           0    0.00
+age_group             int64           10000           0    0.00
+openness            float64           10000           0    0.00
+conscientiousness   float64           10000           0    0.00
+extraversion        float64           10000           0    0.00
+agreeableness       float64           10000           0    0.00
+neuroticism         float64           10000           0    0.00
+interview           float64           10000           0    0.00
+
+[2] SPLIT DISTRIBUTION
+       Count  Percentage (%)
+split                       
+train   6000            60.0
+val     2000            20.0
+test    2000            20.0
+
+PARENT VIDEO ID DISTRIBUTION & OVERLAP ANALYSIS
+Total unique parent videos: 3060 (across 10000 clips)
+Split  Clips  Unique Parents  Coverage (%)  Avg Clips/Parent  Max Clips/Parent
+train   6000            2624         85.75              2.29                 6
+  val   2000            1484         48.50              1.35                 4
+ test   2000            1455         47.55              1.37                 5
+
+Pairwise Overlap  -> Train∩Val: 1222, Train∩Test: 1201, Val∩Test: 689
+3-Way Overlap     -> Train∩Val∩Test: 609 parent videos
+Total Overlapping -> 1894 / 3060 parent videos (61.90%)
+Sample Retention  -> Naive removal would retain only 2037 / 10000 clips (20.37%)
+
+[3] MODALITY INTEGRITY CHECK
+Missing/Invalid WAV files: 0 / 10000
+Empty transcripts        : 16 / 10000 (0.16%)
+Transcript word count    : Mean=42.2, Median=43, Max=85
+
+[4] DESCRIPTIVE STATISTICS (6 Target Labels)
+                     count      mean       std  ...       75%  max      skew
+openness           10000.0  0.566667  0.145812  ...  0.666667  1.0 -0.168849
+conscientiousness  10000.0  0.524272  0.154804  ...  0.640777  1.0 -0.082420
+extraversion       10000.0  0.476636  0.151005  ...  0.579439  1.0 -0.075592
+agreeableness      10000.0  0.549451  0.134057  ...  0.637363  1.0 -0.296800
+neuroticism        10000.0  0.520833  0.152766  ...  0.635417  1.0 -0.199473
+interview          10000.0  0.504673  0.148406  ...  0.607477  1.0 -0.195117
+
+[6 rows x 9 columns]
+
+[5] GENERATING TARGET DISTRIBUTION PLOTS...
+[✓] Saved distribution plots to: C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\eda_reports\target_distributions.png
+
+[6] COMPUTING PEARSON CORRELATION MATRIX...
+                   openness  conscientiousness  ...  neuroticism  interview
+openness              1.000              0.569  ...        0.770      0.767
+conscientiousness     0.569              1.000  ...        0.714      0.829
+extraversion          0.771              0.576  ...        0.795      0.813
+agreeableness         0.641              0.653  ...        0.727      0.821
+neuroticism           0.770              0.714  ...        1.000      0.879
+interview             0.767              0.829  ...        0.879      1.000
+
+[6 rows x 6 columns]
+[✓] Saved correlation matrix heatmap to: C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\eda_reports\target_correlation_matrix.png
+
+[7] CHECKING CROSS-SPLIT CONSISTENCY (TRAIN vs VAL vs TEST)...
+                    Mean                  Std              
+split               test  train    val   test  train    val
+openness           0.568  0.566  0.566  0.145  0.147  0.143
+conscientiousness  0.525  0.523  0.528  0.153  0.155  0.156
+extraversion       0.478  0.476  0.477  0.150  0.152  0.148
+agreeableness      0.552  0.548  0.551  0.133  0.136  0.128
+neuroticism        0.522  0.520  0.522  0.153  0.154  0.150
+interview          0.507  0.504  0.505  0.146  0.150  0.145
+
+============================================================
+[✓] EDA COMPLETE! All visual & tabular reports saved to:
+    C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\eda_reports
+============================================================

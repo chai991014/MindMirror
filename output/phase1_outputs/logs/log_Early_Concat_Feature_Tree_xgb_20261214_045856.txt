@@ -1,0 +1,13 @@
+=================================================================
+ TRAINING EARLY CONCATENATION FEATURE TREE BASELINE (XGBOOST) 
+=================================================================
+[✓] Concatenated shapes -> train: (6000, 856), val: (2000, 856), test: (2000, 856)
+[✓] OCEAN targets       -> ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'] (shape: 5)
+    - openness           | Val MSE: 0.01602 | Val MAE: 0.09993
+    - conscientiousness  | Val MSE: 0.01874 | Val MAE: 0.11002
+    - extraversion       | Val MSE: 0.01697 | Val MAE: 0.10378
+    - agreeableness      | Val MSE: 0.01449 | Val MAE: 0.09448
+    - neuroticism        | Val MSE: 0.01693 | Val MAE: 0.10379
+[✓] Overall Val MSE: 0.01663 | Overall Val MAE: 0.10240
+[✓] Saved checkpoint : C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\checkpoints\early_concat_xgb.pkl
+[✓] Saved predictions: C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\predictions\preds_early_concat_xgb.npz

@@ -1,0 +1,45 @@
+{
+  "model_name": "bottleneck_mlp",
+  "fusion_type": "acoustic_lexical_bottleneck_mlp",
+  "architecture": [
+    856,
+    512,
+    256,
+    5
+  ],
+  "best_epoch": 12,
+  "scale_acoustic": true,
+  "seed": 42,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "overall_val_mse": 0.016260486096143723,
+  "overall_val_mae": 0.10154829174280167,
+  "per_trait_val": {
+    "openness": {
+      "val_mse": 0.01546478271484375,
+      "val_mae": 0.09838569909334183
+    },
+    "conscientiousness": {
+      "val_mse": 0.018281225115060806,
+      "val_mae": 0.10810139775276184
+    },
+    "extraversion": {
+      "val_mse": 0.0165342278778553,
+      "val_mae": 0.10329369455575943
+    },
+    "agreeableness": {
+      "val_mse": 0.014360657893121243,
+      "val_mae": 0.0950482189655304
+    },
+    "neuroticism": {
+      "val_mse": 0.016661517322063446,
+      "val_mae": 0.10291223227977753
+    }
+  },
+  "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\bottleneck_mlp.pt"
+}

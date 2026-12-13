@@ -1,0 +1,12 @@
+=================================================================
+ RUNNING DECISION-LEVEL LATE FUSION BASELINE (0.5 * y_A + 0.5 * y_L) 
+=================================================================
+[✓] Loaded unimodal_acoustic_lgbm & unimodal_linguistic_lgbm
+[✓] OCEAN targets -> ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'] (val: (2000, 5), test: (2000, 5))
+    - openness           | Val MSE: 0.01609 | Val MAE: 0.10071
+    - conscientiousness  | Val MSE: 0.01844 | Val MAE: 0.10949
+    - extraversion       | Val MSE: 0.01681 | Val MAE: 0.10367
+    - agreeableness      | Val MSE: 0.01403 | Val MAE: 0.09346
+    - neuroticism        | Val MSE: 0.01723 | Val MAE: 0.10557
+[✓] Overall Val MSE: 0.01652 | Overall Val MAE: 0.10258
+[✓] Saved predictions: C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\predictions\preds_decision_late_fusion.npz

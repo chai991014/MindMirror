@@ -1,0 +1,4 @@
+Split,Clips,Unique Parents,Coverage (%),Avg Clips/Parent,Max Clips/Parent
+train,6000,2624,85.75,2.29,6
+val,2000,1484,48.5,1.35,4
+test,2000,1455,47.55,1.37,5

@@ -1,0 +1,39 @@
+{
+  "model_name": "unimodal_acoustic_lgbm",
+  "modality": "acoustic_u_A",
+  "regressor": "lgbm",
+  "scale_acoustic": true,
+  "seed": 42,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "overall_val_mse": 0.015569289214909077,
+  "overall_val_mae": 0.09883807599544525,
+  "per_trait_val": {
+    "openness": {
+      "val_mse": 0.014961267821490765,
+      "val_mae": 0.09649793058633804
+    },
+    "conscientiousness": {
+      "val_mse": 0.017807437106966972,
+      "val_mae": 0.10611269623041153
+    },
+    "extraversion": {
+      "val_mse": 0.015771260485053062,
+      "val_mae": 0.1000065729022026
+    },
+    "agreeableness": {
+      "val_mse": 0.013543653301894665,
+      "val_mae": 0.09164433181285858
+    },
+    "neuroticism": {
+      "val_mse": 0.015762824565172195,
+      "val_mae": 0.09992881864309311
+    }
+  },
+  "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\unimodal_acoustic_lgbm.pkl"
+}

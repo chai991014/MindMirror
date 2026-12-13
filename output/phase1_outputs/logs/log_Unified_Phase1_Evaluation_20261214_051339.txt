@@ -1,0 +1,32 @@
+================================================================================
+ UNIFIED PHASE 1 EVALUATION (ALL 6 MODELS ON VAL & TEST) 
+================================================================================
+
+--- TEST SET SUMMARY (MEAN ACROSS 5 OCEAN TRAITS) ---
+Model                                          |      MSE |      MAE |    1-MAE |       R2 |        r |  PredStd |  StdRatio
+----------------------------------------------------------------------------------------------------------------------------
+Unimodal Acoustic (LightGBM)                   |  0.01580 |  0.10054 |  0.89946 |   0.2641 |   0.5126 |  0.07923 |     0.538
+Unimodal Linguistic (LightGBM)                 |  0.02095 |  0.11652 |  0.88348 |   0.0290 |   0.1667 |  0.02634 |     0.178
+Decision-Level Late Fusion (0.5 A + 0.5 L)     |  0.01682 |  0.10431 |  0.89569 |   0.2177 |   0.5082 |  0.04472 |     0.303
+Early Concatenation Feature Tree (XGBoost)     |  0.01683 |  0.10387 |  0.89613 |   0.2169 |   0.4642 |  0.06441 |     0.436
+Acoustic-Lexical Bottleneck MLP                |  0.01631 |  0.10218 |  0.89782 |   0.2395 |   0.4935 |  0.07575 |     0.515
+MirrorNet (Proposed)                           |  0.02018 |  0.11343 |  0.88657 |   0.0602 |   0.4471 |  0.12008 |     0.816
+
+--- TEST SET PER-TRAIT MSE & PEARSON r ---
+  Unimodal Acoustic (LightGBM)                 -> OPE: MSE=0.01493 (r=0.537) | CON: MSE=0.01687 (r=0.526) | EXT: MSE=0.01625 (r=0.530) | AGR: MSE=0.01480 (r=0.411) | NEU: MSE=0.01615 (r=0.559)
+  Unimodal Linguistic (LightGBM)               -> OPE: MSE=0.02053 (r=0.139) | CON: MSE=0.02202 (r=0.243) | EXT: MSE=0.02158 (r=0.206) | AGR: MSE=0.01763 (r=0.095) | NEU: MSE=0.02300 (r=0.152)
+  Decision-Level Late Fusion (0.5 A + 0.5 L)   -> OPE: MSE=0.01605 (r=0.528) | CON: MSE=0.01774 (r=0.522) | EXT: MSE=0.01714 (r=0.528) | AGR: MSE=0.01537 (r=0.404) | NEU: MSE=0.01780 (r=0.558)
+  Early Concatenation Feature Tree (XGBoost)   -> OPE: MSE=0.01570 (r=0.500) | CON: MSE=0.01791 (r=0.484) | EXT: MSE=0.01722 (r=0.486) | AGR: MSE=0.01562 (r=0.354) | NEU: MSE=0.01770 (r=0.498)
+  Acoustic-Lexical Bottleneck MLP              -> OPE: MSE=0.01519 (r=0.523) | CON: MSE=0.01741 (r=0.503) | EXT: MSE=0.01655 (r=0.516) | AGR: MSE=0.01564 (r=0.390) | NEU: MSE=0.01678 (r=0.535)
+  MirrorNet (Proposed)                         -> OPE: MSE=0.01819 (r=0.475) | CON: MSE=0.02084 (r=0.473) | EXT: MSE=0.02046 (r=0.475) | AGR: MSE=0.01924 (r=0.333) | NEU: MSE=0.02219 (r=0.480)
+
+--- MIRRORNET FORWARD XAI ATTRIBUTION (TEST SET) ---
+  openness           | mean_alpha_t: 0.3909 | Acoustic Share:  32.9% | Linguistic Share:  67.1%
+  conscientiousness  | mean_alpha_t: 0.4208 | Acoustic Share:  35.4% | Linguistic Share:  64.6%
+  extraversion       | mean_alpha_t: 0.4314 | Acoustic Share:  36.5% | Linguistic Share:  63.5%
+  agreeableness      | mean_alpha_t: 0.3742 | Acoustic Share:  31.5% | Linguistic Share:  68.5%
+  neuroticism        | mean_alpha_t: 0.4498 | Acoustic Share:  38.0% | Linguistic Share:  62.0%
+
+[✓] Saved summary CSV  : C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\evaluation\phase1_summary_metrics.csv
+[✓] Saved per-trait CSV: C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\evaluation\phase1_per_trait_metrics.csv
+[✓] Saved full JSON    : C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\evaluation\phase1_full_evaluation.json

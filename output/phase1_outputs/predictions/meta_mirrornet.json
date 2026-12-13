@@ -1,0 +1,106 @@
+{
+  "model_name": "mirrornet",
+  "architecture": "MirrorNet",
+  "dimensions": {
+    "acoustic_in": 88,
+    "linguistic_in": 768,
+    "latent": 256,
+    "head_hidden": 64,
+    "head_dropout": 0.2
+  },
+  "loss_weights": {
+    "lambda_mse": 1.0,
+    "lambda_ccc": 0.5,
+    "lambda_gate_max": 0.05,
+    "e_warm": 5
+  },
+  "best_epoch": 8,
+  "scale_acoustic": true,
+  "seed": 42,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "overall_val_mse": 0.01927919313311577,
+  "overall_val_mae": 0.1099046915769577,
+  "per_trait_val": {
+    "openness": {
+      "val_mse": 0.018381789326667786,
+      "val_mae": 0.10644020140171051
+    },
+    "conscientiousness": {
+      "val_mse": 0.020648814737796783,
+      "val_mae": 0.11490387469530106
+    },
+    "extraversion": {
+      "val_mse": 0.01973838359117508,
+      "val_mae": 0.11222700774669647
+    },
+    "agreeableness": {
+      "val_mse": 0.017021145671606064,
+      "val_mae": 0.10278144478797913
+    },
+    "neuroticism": {
+      "val_mse": 0.02060583420097828,
+      "val_mae": 0.1131708100438118
+    }
+  },
+  "forward_xai_val": {
+    "openness": {
+      "mean_alpha_t": 0.3876463770866394,
+      "acoustic_share_pct": 32.35591125488281,
+      "linguistic_share_pct": 67.64408874511719
+    },
+    "conscientiousness": {
+      "mean_alpha_t": 0.42524340748786926,
+      "acoustic_share_pct": 35.44325637817383,
+      "linguistic_share_pct": 64.55674362182617
+    },
+    "extraversion": {
+      "mean_alpha_t": 0.42672330141067505,
+      "acoustic_share_pct": 35.804237365722656,
+      "linguistic_share_pct": 64.19576263427734
+    },
+    "agreeableness": {
+      "mean_alpha_t": 0.37349358201026917,
+      "acoustic_share_pct": 31.15270233154297,
+      "linguistic_share_pct": 68.84729766845703
+    },
+    "neuroticism": {
+      "mean_alpha_t": 0.4512183666229248,
+      "acoustic_share_pct": 37.794925689697266,
+      "linguistic_share_pct": 62.205074310302734
+    }
+  },
+  "forward_xai_test": {
+    "openness": {
+      "mean_alpha_t": 0.39087480306625366,
+      "acoustic_share_pct": 32.913055419921875,
+      "linguistic_share_pct": 67.08694458007812
+    },
+    "conscientiousness": {
+      "mean_alpha_t": 0.42082104086875916,
+      "acoustic_share_pct": 35.381248474121094,
+      "linguistic_share_pct": 64.6187515258789
+    },
+    "extraversion": {
+      "mean_alpha_t": 0.43141061067581177,
+      "acoustic_share_pct": 36.507232666015625,
+      "linguistic_share_pct": 63.492767333984375
+    },
+    "agreeableness": {
+      "mean_alpha_t": 0.3741558790206909,
+      "acoustic_share_pct": 31.496261596679688,
+      "linguistic_share_pct": 68.50373840332031
+    },
+    "neuroticism": {
+      "mean_alpha_t": 0.44983258843421936,
+      "acoustic_share_pct": 37.985389709472656,
+      "linguistic_share_pct": 62.014610290527344
+    }
+  },
+  "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt"
+}

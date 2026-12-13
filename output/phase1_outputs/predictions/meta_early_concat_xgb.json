@@ -1,0 +1,40 @@
+{
+  "model_name": "early_concat_xgb",
+  "fusion_type": "early_concatenation_tabular_tree",
+  "regressor": "xgboost",
+  "input_dim": 856,
+  "scale_acoustic": true,
+  "seed": 42,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "overall_val_mse": 0.016629694029688835,
+  "overall_val_mae": 0.10240243375301361,
+  "per_trait_val": {
+    "openness": {
+      "val_mse": 0.016017431393265724,
+      "val_mae": 0.09993349015712738
+    },
+    "conscientiousness": {
+      "val_mse": 0.01874072663486004,
+      "val_mae": 0.1100199744105339
+    },
+    "extraversion": {
+      "val_mse": 0.016973169520497322,
+      "val_mae": 0.10378416627645493
+    },
+    "agreeableness": {
+      "val_mse": 0.01448725163936615,
+      "val_mae": 0.09448052942752838
+    },
+    "neuroticism": {
+      "val_mse": 0.01692989654839039,
+      "val_mae": 0.10379402339458466
+    }
+  },
+  "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\early_concat_xgb.pkl"
+}

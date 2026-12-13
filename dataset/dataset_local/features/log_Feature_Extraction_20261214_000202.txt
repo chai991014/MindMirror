@@ -1,0 +1,20 @@
+[✓] Loaded 10000 rows from C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\dataset_master.csv
+
+=================================================================
+ [STREAM 1] EXTRACTING openSMILE eGeMAPSv02 (88-D) | Workers: 18
+=================================================================
+[✓] Acoustic Tensor Shape: (10000, 88) | Mean: 103.4672 | Std: 415.7466
+
+=================================================================
+ [STREAM 2] ENCODING intfloat/multilingual-e5-base (768-D) | Device: cuda
+=================================================================
+[✓] Lexical Tensor Shape : (10000, 768) | Mean L2-Norm: 1.0000
+
+[✓] Saved master features: C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\features\features_master.pt
+[✓] Saved train features: C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\features\features_train.pt (N=6000)
+[✓] Saved val   features: C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\features\features_val.pt (N=2000)
+[✓] Saved test  features: C:\Users\JY\Desktop\MindMirror\dataset\dataset_local\features\features_test.pt (N=2000)
+
+=================================================================
+ PHASE 1 DUAL-STREAM FEATURE EXTRACTION COMPLETE 
+=================================================================

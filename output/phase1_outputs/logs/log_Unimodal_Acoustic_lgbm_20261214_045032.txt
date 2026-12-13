@@ -1,0 +1,13 @@
+=================================================================
+ TRAINING UNIMODAL ACOUSTIC BASELINE (LIGHTGBM) 
+=================================================================
+[✓] Acoustic shapes -> train: (6000, 88), val: (2000, 88), test: (2000, 88)
+[✓] OCEAN targets   -> ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'] (shape: 5)
+    - openness           | Val MSE: 0.01496 | Val MAE: 0.09650
+    - conscientiousness  | Val MSE: 0.01781 | Val MAE: 0.10611
+    - extraversion       | Val MSE: 0.01577 | Val MAE: 0.10001
+    - agreeableness      | Val MSE: 0.01354 | Val MAE: 0.09164
+    - neuroticism        | Val MSE: 0.01576 | Val MAE: 0.09993
+[✓] Overall Val MSE: 0.01557 | Overall Val MAE: 0.09884
+[✓] Saved checkpoint : C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\checkpoints\unimodal_acoustic_lgbm.pkl
+[✓] Saved predictions: C:\Users\JY\Desktop\MindMirror\output\phase1_outputs\predictions\preds_unimodal_acoustic_lgbm.npz
