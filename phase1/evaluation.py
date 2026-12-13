@@ -75,7 +75,7 @@ def evaluate_split(preds: np.ndarray, targets: np.ndarray, ocean_cols: list[str]
 def run():
     set_seed(SEED)
     log_dir = os.path.join(OUTPUT_DIR, "logs")
-    setup_logger(log_dir, "Unified_Phase1_Evaluation")
+    setup_logger(log_dir, "Evaluation_Phase1")
 
     eval_dir = os.path.join(OUTPUT_DIR, "evaluation")
     os.makedirs(eval_dir, exist_ok=True)

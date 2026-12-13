@@ -29,28 +29,28 @@ ACOUSTIC_DIM = 88
 LINGUISTIC_DIM = 768
 LATENT_DIM = 256
 HEAD_HIDDEN_DIM = 64
-HEAD_DROPOUT = 0.2
+HEAD_DROPOUT = 0.35
 
 # Composite loss & annealed gate warmup settings
 LAMBDA_MSE = 1.0
-LAMBDA_CCC = 0.5
+LAMBDA_CCC = 0.05
 LAMBDA_GATE_MAX = 0.05
 E_WARM = 5
 CCC_EPS = 1e-7
 GATE_EPS = 1e-6
 
 # Training settings
-BATCH_SIZE = 128
-EPOCHS = 80
-LEARNING_RATE = 1e-3
-WEIGHT_DECAY = 1e-4
-PATIENCE = 12
+BATCH_SIZE = 64
+EPOCHS = 100
+LEARNING_RATE = 3e-4
+WEIGHT_DECAY = 1e-3
+PATIENCE = 15
 
 
 class TraitRegressorHead(nn.Module):
     """2-layer non-linear MLP bottleneck (256 -> 64 -> 1) for a single OCEAN trait."""
 
-    def __init__(self, in_dim: int = 256, hidden_dim: int = 64, dropout: float = 0.2):
+    def __init__(self, in_dim: int = 256, hidden_dim: int = 64, dropout: float = 0.35):
         super().__init__()
         self.block = nn.Sequential(
             nn.Linear(in_dim, hidden_dim),
@@ -78,7 +78,7 @@ class MirrorNet(nn.Module):
         linguistic_dim: int = 768,
         latent_dim: int = 256,
         head_hidden_dim: int = 64,
-        head_dropout: float = 0.2,
+        head_dropout: float = 0.35,
         num_traits: int = 5,
     ):
         super().__init__()

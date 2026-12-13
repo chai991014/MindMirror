@@ -6,15 +6,15 @@
     "linguistic_in": 768,
     "latent": 256,
     "head_hidden": 64,
-    "head_dropout": 0.2
+    "head_dropout": 0.35
   },
   "loss_weights": {
     "lambda_mse": 1.0,
-    "lambda_ccc": 0.5,
+    "lambda_ccc": 0.05,
     "lambda_gate_max": 0.05,
     "e_warm": 5
   },
-  "best_epoch": 8,
+  "best_epoch": 5,
   "scale_acoustic": true,
   "seed": 42,
   "ocean_cols": [
@@ -24,82 +24,82 @@
     "agreeableness",
     "neuroticism"
   ],
-  "overall_val_mse": 0.01927919313311577,
-  "overall_val_mae": 0.1099046915769577,
+  "overall_val_mse": 0.01786196604371071,
+  "overall_val_mae": 0.10563959926366806,
   "per_trait_val": {
     "openness": {
-      "val_mse": 0.018381789326667786,
-      "val_mae": 0.10644020140171051
+      "val_mse": 0.017148271203041077,
+      "val_mae": 0.10347398370504379
     },
     "conscientiousness": {
-      "val_mse": 0.020648814737796783,
-      "val_mae": 0.11490387469530106
+      "val_mse": 0.019395872950553894,
+      "val_mae": 0.11079435795545578
     },
     "extraversion": {
-      "val_mse": 0.01973838359117508,
-      "val_mae": 0.11222700774669647
+      "val_mse": 0.018232597038149834,
+      "val_mae": 0.10747213661670685
     },
     "agreeableness": {
-      "val_mse": 0.017021145671606064,
-      "val_mae": 0.10278144478797913
+      "val_mse": 0.015858957543969154,
+      "val_mae": 0.09863699227571487
     },
     "neuroticism": {
-      "val_mse": 0.02060583420097828,
-      "val_mae": 0.1131708100438118
+      "val_mse": 0.018674109131097794,
+      "val_mae": 0.10782059282064438
     }
   },
   "forward_xai_val": {
     "openness": {
-      "mean_alpha_t": 0.3876463770866394,
-      "acoustic_share_pct": 32.35591125488281,
-      "linguistic_share_pct": 67.64408874511719
+      "mean_alpha_t": 0.34423908591270447,
+      "acoustic_share_pct": 28.531648635864258,
+      "linguistic_share_pct": 71.46835136413574
     },
     "conscientiousness": {
-      "mean_alpha_t": 0.42524340748786926,
-      "acoustic_share_pct": 35.44325637817383,
-      "linguistic_share_pct": 64.55674362182617
+      "mean_alpha_t": 0.35875165462493896,
+      "acoustic_share_pct": 29.65768051147461,
+      "linguistic_share_pct": 70.34231948852539
     },
     "extraversion": {
-      "mean_alpha_t": 0.42672330141067505,
-      "acoustic_share_pct": 35.804237365722656,
-      "linguistic_share_pct": 64.19576263427734
+      "mean_alpha_t": 0.3277361989021301,
+      "acoustic_share_pct": 27.101762771606445,
+      "linguistic_share_pct": 72.89823722839355
     },
     "agreeableness": {
-      "mean_alpha_t": 0.37349358201026917,
-      "acoustic_share_pct": 31.15270233154297,
-      "linguistic_share_pct": 68.84729766845703
+      "mean_alpha_t": 0.32683566212654114,
+      "acoustic_share_pct": 27.10724639892578,
+      "linguistic_share_pct": 72.89275360107422
     },
     "neuroticism": {
-      "mean_alpha_t": 0.4512183666229248,
-      "acoustic_share_pct": 37.794925689697266,
-      "linguistic_share_pct": 62.205074310302734
+      "mean_alpha_t": 0.36254411935806274,
+      "acoustic_share_pct": 30.03505516052246,
+      "linguistic_share_pct": 69.96494483947754
     }
   },
   "forward_xai_test": {
     "openness": {
-      "mean_alpha_t": 0.39087480306625366,
-      "acoustic_share_pct": 32.913055419921875,
-      "linguistic_share_pct": 67.08694458007812
+      "mean_alpha_t": 0.3454306125640869,
+      "acoustic_share_pct": 28.96036148071289,
+      "linguistic_share_pct": 71.03963851928711
     },
     "conscientiousness": {
-      "mean_alpha_t": 0.42082104086875916,
-      "acoustic_share_pct": 35.381248474121094,
-      "linguistic_share_pct": 64.6187515258789
+      "mean_alpha_t": 0.3594280481338501,
+      "acoustic_share_pct": 30.034563064575195,
+      "linguistic_share_pct": 69.9654369354248
     },
     "extraversion": {
-      "mean_alpha_t": 0.43141061067581177,
-      "acoustic_share_pct": 36.507232666015625,
-      "linguistic_share_pct": 63.492767333984375
+      "mean_alpha_t": 0.33084559440612793,
+      "acoustic_share_pct": 27.62421417236328,
+      "linguistic_share_pct": 72.37578582763672
     },
     "agreeableness": {
-      "mean_alpha_t": 0.3741558790206909,
-      "acoustic_share_pct": 31.496261596679688,
-      "linguistic_share_pct": 68.50373840332031
+      "mean_alpha_t": 0.32607898116111755,
+      "acoustic_share_pct": 27.314414978027344,
+      "linguistic_share_pct": 72.68558502197266
     },
     "neuroticism": {
-      "mean_alpha_t": 0.44983258843421936,
-      "acoustic_share_pct": 37.985389709472656,
-      "linguistic_share_pct": 62.014610290527344
+      "mean_alpha_t": 0.3615840971469879,
+      "acoustic_share_pct": 30.282133102416992,
+      "linguistic_share_pct": 69.71786689758301
     }
   },
   "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt"
