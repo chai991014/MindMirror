@@ -218,4 +218,5 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Dataset
-dataset
+dataset/dataset_raw
+dataset/dataset_local/audios
