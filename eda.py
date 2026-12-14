@@ -2,10 +2,10 @@ import os
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
-from utils import setup_logger
+from utils import setup_logger, DEFAULT_LOCAL_DIR
 
 # Configure paths
-DATA_DIR = r"C:\Users\JY\Desktop\MindMirror\dataset\dataset_local"
+DATA_DIR = DEFAULT_LOCAL_DIR
 MASTER_PATH = os.path.join(DATA_DIR, "dataset_master.csv")
 OUTPUT_DIR = os.path.join(DATA_DIR, "eda_reports")
 os.makedirs(OUTPUT_DIR, exist_ok=True)

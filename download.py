@@ -7,8 +7,9 @@ import os
 import tarfile
 import zipfile
 from huggingface_hub import snapshot_download
+from utils import DEFAULT_BASE_DIR
 
-BASE_DIR = r"C:\Users\JY\Desktop\MindMirror\dataset\dataset_raw"
+BASE_DIR = os.path.join(DEFAULT_BASE_DIR, "dataset_raw")
 EXTRACT_DIR = os.path.join(BASE_DIR, "extracted_videos")
 os.makedirs(EXTRACT_DIR, exist_ok=True)
 

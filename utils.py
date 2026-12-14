@@ -17,10 +17,11 @@ OCEAN_COLS: list[str] = [
     "neuroticism",
 ]
 
-DEFAULT_BASE_DIR = r"C:\Users\JY\Desktop\MindMirror\dataset"
+DEFAULT_BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dataset")
 DEFAULT_LOCAL_DIR = os.path.join(DEFAULT_BASE_DIR, "dataset_local")
 DEFAULT_FEATURE_DIR = os.path.join(DEFAULT_LOCAL_DIR, "features")
-DEFAULT_OUTPUT_DIR = r"C:\Users\JY\Desktop\MindMirror\output"
+DEFAULT_OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+
 
 class DualLogger(object):
     def __init__(self, filename):

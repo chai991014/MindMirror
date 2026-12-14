@@ -16,7 +16,7 @@ from moviepy import VideoFileClip
 # ==============================================================================
 # DIRECTORY PATH CONFIGURATION
 # ==============================================================================
-BASE_DIR = r"C:\Users\JY\Desktop\MindMirror\dataset"
+BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dataset")
 RAW_DIR = os.path.join(BASE_DIR, "dataset_raw")          # Where your .pkl files are located
 VIDEO_DIR = os.path.join(RAW_DIR, "hf_repo")             # Where the downloaded videos are
 OUTPUT_DIR = os.path.join(BASE_DIR, "dataset_local")
