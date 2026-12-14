@@ -30,17 +30,25 @@ def create_live_client() -> genai.Client:
     )
 
 
-def float32_to_pcm16_16k_bytes(samples: np.ndarray, src_sr: int) -> bytes:
-    """Converts float32/int audio into 16 kHz, 16-bit mono little-endian PCM bytes."""
+def normalize_mono_float32(samples: np.ndarray) -> np.ndarray:
+    """Converts float32/int mono or multi-channel audio into normalized float32 in [-1.0, 1.0]."""
     arr = np.asarray(samples, dtype=np.float32).squeeze()
     if arr.ndim > 1:
         arr = arr.mean(axis=-1)
     if arr.size == 0:
-        return b""
+        return np.zeros((0,), dtype=np.float32)
 
     peak = float(np.max(np.abs(arr)))
     if peak > 1.0:
         arr = arr / (32768.0 if peak <= 32768.0 else peak)
+    return np.clip(arr, -1.0, 1.0).astype(np.float32)
+
+
+def float32_to_pcm16_16k_bytes(samples: np.ndarray, src_sr: int) -> bytes:
+    """Converts float32/int audio into 16 kHz, 16-bit mono little-endian PCM bytes."""
+    arr = normalize_mono_float32(samples)
+    if arr.size == 0:
+        return b""
 
     if src_sr != 16000:
         duration = arr.shape[0] / float(src_sr)
@@ -57,6 +65,35 @@ def _sanitize_pcm16_bytes(pcm_bytes: bytes) -> bytes:
     """Ensures even byte length for 16-bit (2-byte) samples."""
     even_len = len(pcm_bytes) - (len(pcm_bytes) % 2)
     return pcm_bytes[:even_len] if even_len > 0 else b""
+
+
+def build_turn_instruction(
+    base_instruction: str,
+    history_turns: Optional[list[dict]] = None,
+    stage_transition_cue: Optional[str] = None,
+    max_recent_turns: int = 6,
+) -> str:
+    """Combines base/stage system instruction with recent transcript context and optional transition cue."""
+    sections = [base_instruction.strip()]
+
+    if history_turns:
+        recent = history_turns[-max_recent_turns:]
+        lines = []
+        for idx, item in enumerate(recent, start=max(1, len(history_turns) - len(recent) + 1)):
+            u = (item.get("user_text") or "").strip()
+            b = (item.get("bot_text") or "").strip()
+            st = item.get("stage", "")
+            lines.append(f"Turn {idx} [{st}] - Participant: {u or '[no transcript]'} | Interviewer: {b or '[no transcript]'}")
+        if lines:
+            sections.append(
+                "[Conversation Context So Far — continue organically without repeating earlier questions]:\n"
+                + "\n".join(lines)
+            )
+
+    if stage_transition_cue:
+        sections.append(stage_transition_cue.strip())
+
+    return "\n\n".join(sections)
 
 
 class LiveAudioEngine:
@@ -134,25 +171,32 @@ class LiveAudioEngine:
         self,
         audio_tuple: tuple[int, np.ndarray],
         system_instruction: Optional[str] = None,
+        history_turns: Optional[list[dict]] = None,
+        stage_transition_cue: Optional[str] = None,
         chunk_bytes: int = 3200,
         realtime_pacing: bool = True,
         recv_timeout: float = 20.0,
     ) -> tuple[Optional[tuple[int, np.ndarray]], str, str, str]:
         src_sr, samples = audio_tuple
-        arr = np.asarray(samples, dtype=np.float32).squeeze()
-        if arr.ndim > 1:
-            arr = arr.mean(axis=-1)
+        arr = normalize_mono_float32(samples)
         rms = float(np.sqrt(np.mean(arr ** 2))) if arr.size else 0.0
 
         pcm_16k = float32_to_pcm16_16k_bytes(arr, int(src_sr))
         if not pcm_16k:
             return None, "", "", "Empty audio input."
 
+        base_inst = system_instruction if system_instruction is not None else self.system_instruction
+        effective_instruction = build_turn_instruction(
+            base_instruction=base_inst,
+            history_turns=history_turns,
+            stage_transition_cue=stage_transition_cue,
+        )
+
         user_parts: list[str] = []
         bot_parts: list[str] = []
         bot_pcm_chunks: list[bytes] = []
 
-        async with self.connect(system_instruction=system_instruction) as session:
+        async with self.connect(system_instruction=effective_instruction) as session:
             for offset in range(0, len(pcm_16k), chunk_bytes):
                 chunk = pcm_16k[offset : offset + chunk_bytes]
                 await self.send_pcm16_16k(session, chunk)
@@ -187,3 +231,95 @@ class LiveAudioEngine:
 
         reply_int16 = np.frombuffer(merged_pcm, dtype=np.int16)
         return (24000, reply_int16), user_text, bot_text, f"Done ({len(merged_pcm)} bytes @ 24 kHz)."
+
+    async def stream_audio_turn(
+        self,
+        audio_tuple: tuple[int, np.ndarray],
+        system_instruction: Optional[str] = None,
+        history_turns: Optional[list[dict]] = None,
+        stage_transition_cue: Optional[str] = None,
+        chunk_bytes: int = 3200,
+        chunk_delay: float = 0.02,
+        recv_timeout: float = 20.0,
+    ):
+        """Yields ('audio', (24000, int16_arr)) chunks as they arrive, then ('done', summary_dict)."""
+        src_sr, samples = audio_tuple
+        arr = normalize_mono_float32(samples)
+        rms = float(np.sqrt(np.mean(arr ** 2))) if arr.size else 0.0
+
+        pcm_16k = float32_to_pcm16_16k_bytes(arr, int(src_sr))
+        if not pcm_16k:
+            yield ("done", {"user_text": "", "bot_text": "", "total_bytes": 0, "status": "Empty audio input."})
+            return
+
+        base_inst = system_instruction if system_instruction is not None else self.system_instruction
+        effective_instruction = build_turn_instruction(
+            base_instruction=base_inst,
+            history_turns=history_turns,
+            stage_transition_cue=stage_transition_cue,
+        )
+
+        user_parts: list[str] = []
+        bot_parts: list[str] = []
+        total_bytes = 0
+        queue: asyncio.Queue[Optional[dict]] = asyncio.Queue()
+
+        async with self.connect(system_instruction=effective_instruction) as session:
+            async def _send_audio() -> None:
+                for offset in range(0, len(pcm_16k), chunk_bytes):
+                    chunk = pcm_16k[offset : offset + chunk_bytes]
+                    await self.send_pcm16_16k(session, chunk)
+                    if chunk_delay > 0:
+                        await asyncio.sleep(chunk_delay)
+                await session.send_realtime_input(audio_stream_end=True)
+
+            async def _recv_events() -> None:
+                try:
+                    async for event in self.iter_events(session):
+                        await queue.put(event)
+                        if event["type"] == "turn_complete":
+                            break
+                finally:
+                    await queue.put(None)
+
+            send_task = asyncio.create_task(_send_audio())
+            recv_task = asyncio.create_task(_recv_events())
+
+            try:
+                deadline = asyncio.get_running_loop().time() + recv_timeout
+                while True:
+                    remaining = deadline - asyncio.get_running_loop().time()
+                    if remaining <= 0:
+                        break
+                    try:
+                        event = await asyncio.wait_for(queue.get(), timeout=remaining)
+                    except asyncio.TimeoutError:
+                        break
+                    if event is None:
+                        break
+
+                    etype = event["type"]
+                    if etype == "user_text":
+                        user_parts.append(event["text"])
+                    elif etype == "bot_text":
+                        bot_parts.append(event["text"])
+                    elif etype == "bot_audio_24k":
+                        data = event["data"]
+                        total_bytes += len(data)
+                        yield ("audio", (24000, np.frombuffer(data, dtype=np.int16)))
+                    elif etype == "turn_complete":
+                        break
+            finally:
+                for t in (send_task, recv_task):
+                    if not t.done():
+                        t.cancel()
+                await asyncio.gather(send_task, recv_task, return_exceptions=True)
+
+        user_text = "".join(user_parts).strip()
+        bot_text = "".join(bot_parts).strip()
+        status = (
+            f"Done ({total_bytes} bytes @ 24 kHz)."
+            if total_bytes > 0
+            else f"No 24 kHz audio returned (rms={rms:.5f})."
+        )
+        yield ("done", {"user_text": user_text, "bot_text": bot_text, "total_bytes": total_bytes, "status": status})
