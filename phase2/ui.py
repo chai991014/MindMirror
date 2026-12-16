@@ -10,14 +10,17 @@ from session_manager import (
     KEY_LEASE_TTL_SEC,
     clear_conversation_lease,
     format_messages,
+    get_key_language,
     get_or_load_key_history,
     is_bot_audio_playing,
     is_lease_valid,
+    list_all_user_keys,
     load_questionnaire_state,
     new_session_id,
     normalize_user_key,
     prune_expired_leases,
     remaining_lease_sec,
+    reset_user_key_data,
     save_questionnaire_state,
     start_conversation_lease,
 )
@@ -116,6 +119,109 @@ def _build_questionnaire_status(lang: str, ratings: list[Optional[int]], extra_n
     return f"{extra_note}\n{base}".strip() if extra_note else base
 
 
+def _build_admin_user_rows() -> list[list[str]]:
+    rows: list[list[str]] = []
+    for k in list_all_user_keys():
+        q_state = load_questionnaire_state(k)
+        lang = get_key_language(k, default="en")
+        q_status = (
+            "Completed"
+            if (q_state and q_state.get("completed"))
+            else ("In Progress" if q_state else "Not Started")
+        )
+        turns_count = len(get_or_load_key_history(k))
+        rows.append([k, lang, q_status, str(turns_count)])
+    return rows
+
+
+def _admin_refresh_updates(preferred_key: Optional[str] = None):
+    keys = list_all_user_keys()
+    rows = _build_admin_user_rows()
+    selected = preferred_key if (preferred_key in keys) else (keys[0] if keys else None)
+    return (
+        rows,
+        gr.update(choices=keys, value=selected, interactive=bool(keys)),
+    )
+
+
+def admin_view_questionnaire(target_key: Optional[str]) -> str:
+    key = normalize_user_key(target_key)
+    if not key:
+        return "Select a participant key to view its questionnaire answers."
+
+    q_state = load_questionnaire_state(key)
+    if not q_state:
+        return f"### Questionnaire — `{key}`\nNo questionnaire record found for this key."
+
+    lang = q_state.get("language") or "en"
+    completed = bool(q_state.get("completed"))
+    ratings = _pad_ratings(q_state.get("answers"))
+    qs = _questions_for_lang(lang)
+    choices = _choices_for_lang(lang)
+
+    lines = [
+        f"### Questionnaire — `{key}`",
+        f"- **Language:** `{lang}`",
+        f"- **Status:** `{'Completed' if completed else 'Incomplete'}`",
+        "",
+    ]
+    for i in range(NUM_QUESTIONS):
+        val = ratings[i]
+        label_str = choices[val - 1] if isinstance(val, int) and 1 <= val <= 5 else "Unanswered"
+        lines.append(f"**{qs[i]}**  \nAnswer: `{label_str}`")
+    return "\n\n".join(lines)
+
+
+def admin_view_history(target_key: Optional[str]) -> str:
+    key = normalize_user_key(target_key)
+    if not key:
+        return "Select a participant key to view its conversation history."
+
+    turns = get_or_load_key_history(key)
+    if not turns:
+        return f"### Conversation History — `{key}`\nNo conversation history found for this key."
+
+    lines = [f"### Conversation History — `{key}` ({len(turns)} turns)", ""]
+    for idx, turn in enumerate(turns, start=1):
+        u_t = (turn.get("user_text") or "").strip() or "[no transcript]"
+        b_t = (turn.get("bot_text") or "").strip() or "[no response text]"
+        stage = turn.get("stage") or ""
+        lines.append(f"**Turn {idx}** ({stage})  \n- **User:** {u_t}  \n- **Assistant:** {b_t}")
+    return "\n\n".join(lines)
+
+
+def admin_load_key_details(target_key: Optional[str]) -> tuple[str, str]:
+    return (
+        admin_view_questionnaire(target_key),
+        admin_view_history(target_key),
+    )
+
+
+def admin_reset_key(target_key: Optional[str]):
+    key = normalize_user_key(target_key)
+    if not key:
+        rows, dd_upd = _admin_refresh_updates()
+        return (
+            rows,
+            dd_upd,
+            "Select a participant key to reset.",
+            "No key selected.",
+            "No key selected.",
+        )
+
+    reset_user_key_data(key)
+    rows, dd_upd = _admin_refresh_updates()
+    next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
+    q_md, hist_md = admin_load_key_details(next_key)
+    return (
+        rows,
+        dd_upd,
+        f"All data (questionnaire, conversation history, and active lease) for key **`{key}`** has been reset.",
+        q_md,
+        hist_md,
+    )
+
+
 def _enter_conversation_ui(selected_key: str, selected_lang: str):
     norm_lang = "zh" if str(selected_lang or "").strip().lower().startswith("zh") else "en"
     sid = new_session_id()
@@ -129,6 +235,7 @@ def _enter_conversation_ui(selected_key: str, selected_lang: str):
         gr.update(visible=False),  # init_panel
         gr.update(visible=False),  # lang_panel
         gr.update(visible=False),  # questionnaire_panel
+        gr.update(visible=False),  # admin_panel
         gr.update(visible=True),   # main_ui
         gr.update(visible=False),  # expired_panel
         messages,
@@ -168,6 +275,7 @@ def _open_questionnaire_ui(
         gr.update(visible=False),  # init_panel
         gr.update(visible=False),  # lang_panel
         gr.update(visible=True),   # questionnaire_panel
+        gr.update(visible=False),  # admin_panel
         gr.update(visible=False),  # main_ui
         gr.update(visible=False),  # expired_panel
         status_md,
@@ -184,7 +292,15 @@ def sync_transcript(
     main_ui_visible: bool,
 ):
     if not main_ui_visible:
-        return gr.skip(), (last_count if isinstance(last_count, int) else 0), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+        return (
+            gr.skip(),
+            (last_count if isinstance(last_count, int) else 0),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+        )
 
     prev_count = last_count if isinstance(last_count, int) else 0
     raw_sid = session_id() if callable(session_id) else session_id
@@ -248,6 +364,7 @@ def continue_with_key(raw_user_key: str):
     selected_key = normalize_user_key(raw_user_key)
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
     no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
+    no_admin_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip())
 
     if not selected_key:
         err_msg = "Error: Please enter a key code before continuing."
@@ -259,10 +376,35 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
+            *no_admin_skip,
+        )
+
+    if selected_key == "admin":
+        rows, dd_upd = _admin_refresh_updates()
+        first_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
+        q_md, hist_md = admin_load_key_details(first_key)
+        return (
+            gr.skip(),
+            gr.update(value="admin", interactive=False),
+            gr.update(visible=False),  # init_panel
+            gr.update(visible=False),  # lang_panel
+            gr.update(visible=False),  # questionnaire_panel
+            gr.update(visible=True),   # admin_panel
+            gr.update(visible=False),  # main_ui
+            gr.update(visible=False),  # expired_panel
+            gr.skip(),
+            gr.update(value="", visible=False),
+            *no_conv_skip,
+            *no_q_skip,
+            rows,
+            dd_upd,
+            q_md,
+            hist_md,
         )
 
     now = time.monotonic()
@@ -279,16 +421,17 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
+            *no_admin_skip,
         )
 
     q_state = load_questionnaire_state(selected_key)
     saved_ratings = _pad_ratings(q_state.get("answers") if q_state else [])
 
-    # Show language selection if never initialized OR user hasn't answered any question yet
     if q_state is None or (not q_state.get("completed") and not _has_any_answer(saved_ratings)):
         return (
             gr.skip(),
@@ -296,12 +439,14 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),  # init_panel
             gr.update(visible=True),   # lang_panel
             gr.update(visible=False),  # questionnaire_panel
+            gr.update(visible=False),  # admin_panel
             gr.update(visible=False),  # main_ui
             gr.update(visible=False),  # expired_panel
             gr.skip(),
             gr.update(value="", visible=False),
             *no_conv_skip,
             *no_q_skip,
+            *no_admin_skip,
         )
 
     saved_lang = q_state.get("language") or "en"
@@ -309,22 +454,24 @@ def continue_with_key(raw_user_key: str):
     if q_state.get("completed") and not _unanswered_indices(saved_ratings):
         conv = _enter_conversation_ui(selected_key, saved_lang)
         return (
-            conv[0],   # lang_dd
-            conv[1],   # locked_key_box
-            conv[2],   # init_panel
-            conv[3],   # lang_panel
-            conv[4],   # questionnaire_panel
-            conv[5],   # main_ui
-            conv[6],   # expired_panel
-            gr.skip(), # q_status_md
-            conv[11],  # init_error_box
-            conv[10],  # status_box
-            conv[7],   # chatbot
-            conv[8],   # rendered_count_state
-            conv[9],   # session_id_state
-            conv[12],  # expiry_countdown_box
-            True,      # main_ui_visible_state
+            conv[0],
+            conv[1],
+            conv[2],
+            conv[3],
+            conv[4],
+            conv[5],
+            conv[6],
+            conv[7],
+            gr.skip(),
+            conv[12],
+            conv[11],
+            conv[8],
+            conv[9],
+            conv[10],
+            conv[13],
+            True,
             *no_q_skip,
+            *no_admin_skip,
         )
 
     q_ui = _open_questionnaire_ui(
@@ -343,8 +490,10 @@ def continue_with_key(raw_user_key: str):
         q_ui[6],
         q_ui[7],
         q_ui[8],
+        q_ui[9],
         *no_conv_skip,
-        *q_ui[9:],
+        *q_ui[10:],
+        *no_admin_skip,
     )
 
 
@@ -354,12 +503,13 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
     selected_key = normalize_user_key(raw_user_key)
     no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
 
-    if not selected_key:
-        err_msg = "Error: Please enter a key code before selecting a language."
+    if not selected_key or selected_key == "admin":
+        err_msg = "Error: Please enter a valid participant key code before selecting a language."
         return (
             gr.skip(),
             gr.skip(),
             gr.update(visible=True),
+            gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -384,13 +534,14 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
         q_ui[6],
         q_ui[7],
         q_ui[8],
-        *q_ui[9:],
+        q_ui[9],
+        *q_ui[10:],
     )
 
 
 def save_questionnaire_progress(raw_user_key: str, lang_val: str, *answers):
     selected_key = normalize_user_key(raw_user_key)
-    if not selected_key:
+    if not selected_key or selected_key == "admin":
         return "Error: Missing participant key."
     ratings = _pad_ratings(list(answers))
     save_questionnaire_state(selected_key, lang_val, ratings, completed=False)
@@ -402,12 +553,13 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
     selected_key = normalize_user_key(raw_user_key)
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
 
-    if not selected_key:
+    if not selected_key or selected_key == "admin":
         err_msg = "Error: Missing participant key."
         return (
             gr.skip(),
             gr.skip(),
             gr.update(visible=True),
+            gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -430,6 +582,7 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
             gr.update(visible=True),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             status_md,
             gr.skip(),
             *no_conv_skip,
@@ -445,13 +598,14 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
         conv[4],
         conv[5],
         conv[6],
-        gr.skip(),
-        conv[11],
-        conv[10],
         conv[7],
+        gr.skip(),
+        conv[12],
+        conv[11],
         conv[8],
         conv[9],
-        conv[12],
+        conv[10],
+        conv[13],
         True,
     )
 
@@ -461,30 +615,20 @@ def back_to_key_entry():
         gr.update(visible=True),   # init_panel
         gr.update(visible=False),  # lang_panel
         gr.update(visible=False),  # questionnaire_panel
+        gr.update(visible=False),  # admin_panel
         gr.update(value="", visible=False),
     )
 
 
 def return_to_start(locked_key: Optional[str], sid: Optional[str]):
     key = normalize_user_key(locked_key)
-    if not key:
-        return (
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-        )
-    clear_conversation_lease(key, sid)
+    if key and key != "admin":
+        clear_conversation_lease(key, sid)
     return (
         gr.update(visible=True),   # init_panel
         gr.update(visible=False),  # lang_panel
         gr.update(visible=False),  # questionnaire_panel
+        gr.update(visible=False),  # admin_panel
         gr.update(visible=False),  # main_ui
         gr.update(visible=False),  # expired_panel
         gr.update(value="", visible=False),
@@ -538,6 +682,48 @@ def build_ui(
                 interactive=False,
                 visible=False,
             )
+
+        with gr.Column(visible=False) as admin_panel:
+            gr.Markdown("## Admin Console")
+            gr.Markdown(
+                "View all participant keys, language selections, questionnaires, "
+                "and conversation history, or reset a key."
+            )
+
+            admin_users_table = gr.Dataframe(
+                headers=["Key", "Language", "Questionnaire", "History Turns"],
+                datatype=["str", "str", "str", "str"],
+                value=[],
+                interactive=False,
+                label="Registered Keys",
+            )
+
+            with gr.Row():
+                admin_target_key_dd = gr.Dropdown(
+                    choices=[],
+                    value=None,
+                    label="Select Key to Inspect or Reset",
+                    scale=4,
+                    interactive=True,
+                )
+                with gr.Column():
+                    admin_exit_btn = gr.Button(
+                        "Back to Start Screen",
+                        variant="secondary"
+                    )
+                    admin_reset_key_btn = gr.Button(
+                        "Reset Key",
+                        variant="stop",
+                        scale=1
+                    )
+
+            admin_status_md = gr.Markdown("")
+
+            with gr.Tabs():
+                with gr.Tab("Questionnaire"):
+                    admin_q_md = gr.Markdown("")
+                with gr.Tab("Conversation History"):
+                    admin_hist_md = gr.Markdown("")
 
         with gr.Column(visible=False) as lang_panel:
             gr.Markdown(
@@ -642,6 +828,39 @@ def build_ui(
                 elem_id="chat-history",
             )
 
+        admin_target_key_dd.change(
+            fn=admin_load_key_details,
+            inputs=[admin_target_key_dd],
+            outputs=[admin_q_md, admin_hist_md],
+            queue=False,
+        )
+
+        admin_reset_key_btn.click(
+            fn=admin_reset_key,
+            inputs=[admin_target_key_dd],
+            outputs=[
+                admin_users_table,
+                admin_target_key_dd,
+                admin_status_md,
+                admin_q_md,
+                admin_hist_md,
+            ],
+            queue=False,
+        )
+
+        admin_exit_btn.click(
+            fn=back_to_key_entry,
+            inputs=None,
+            outputs=[
+                init_panel,
+                lang_panel,
+                questionnaire_panel,
+                admin_panel,
+                init_error_box,
+            ],
+            queue=False,
+        )
+
         continue_btn.click(
             fn=continue_with_key,
             inputs=[user_key_box],
@@ -651,6 +870,7 @@ def build_ui(
                 init_panel,
                 lang_panel,
                 questionnaire_panel,
+                admin_panel,
                 main_ui,
                 expired_panel,
                 q_status_md,
@@ -662,6 +882,10 @@ def build_ui(
                 expiry_countdown_box,
                 main_ui_visible_state,
                 *q_boxes,
+                admin_users_table,
+                admin_target_key_dd,
+                admin_q_md,
+                admin_hist_md,
             ],
             queue=False,
         )
@@ -675,6 +899,7 @@ def build_ui(
                 init_panel,
                 lang_panel,
                 questionnaire_panel,
+                admin_panel,
                 main_ui,
                 expired_panel,
                 q_status_md,
@@ -687,7 +912,13 @@ def build_ui(
         back_from_lang_btn.click(
             fn=back_to_key_entry,
             inputs=None,
-            outputs=[init_panel, lang_panel, questionnaire_panel, init_error_box],
+            outputs=[
+                init_panel,
+                lang_panel,
+                questionnaire_panel,
+                admin_panel,
+                init_error_box,
+            ],
             queue=False,
         )
 
@@ -708,6 +939,7 @@ def build_ui(
                 init_panel,
                 lang_panel,
                 questionnaire_panel,
+                admin_panel,
                 main_ui,
                 expired_panel,
                 q_status_md,
@@ -729,6 +961,7 @@ def build_ui(
                 init_panel,
                 lang_panel,
                 questionnaire_panel,
+                admin_panel,
                 main_ui,
                 expired_panel,
                 init_error_box,

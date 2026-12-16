@@ -8,10 +8,8 @@ import uuid
 
 from prompt import TAT_STAGES
 
-LOG_ROOT = Path(__file__).resolve().parent / "logs"
-SESSION_LOG_DIR = LOG_ROOT / "sessions"
-QUESTIONNAIRE_LOG_DIR = LOG_ROOT / "questionnaires"
-ALL_TURNS_LOG_PATH = LOG_ROOT / "all_turns.jsonl"
+USER_DB_ROOT = Path(__file__).resolve().parent / "user_db"
+USERS_DB_DIR = USER_DB_ROOT / "users"
 
 KEY_LEASE_TTL_SEC = 60.0
 SILENCE_NUDGE_SEC = 15.0
@@ -146,9 +144,16 @@ def safe_log_filename_key(raw_key: Optional[str]) -> str:
     return safe or "unknown"
 
 
+def _user_dir(user_key: str) -> Path:
+    return USERS_DB_DIR / safe_log_filename_key(user_key)
+
+
 def _questionnaire_file_path(user_key: str) -> Path:
-    safe_key = safe_log_filename_key(user_key)
-    return QUESTIONNAIRE_LOG_DIR / f"{safe_key}.json"
+    return _user_dir(user_key) / "questionnaire.json"
+
+
+def _turns_file_path(user_key: str) -> Path:
+    return _user_dir(user_key) / "turns.jsonl"
 
 
 def _normalize_rating(val) -> Optional[int]:
@@ -215,7 +220,8 @@ def save_questionnaire_state(
     }
     QUESTIONNAIRE_STATES[key] = state
 
-    QUESTIONNAIRE_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    user_dir = _user_dir(key)
+    user_dir.mkdir(parents=True, exist_ok=True)
     _questionnaire_file_path(key).write_text(
         json.dumps(state, ensure_ascii=False, indent=2),
         encoding="utf-8",
@@ -250,8 +256,8 @@ def append_turn_log(
     norm_key = normalize_user_key(session_key)
     SESSION_HISTORIES[(norm_key, session_id)].append(entry)
 
-    safe_key = safe_log_filename_key(session_key)
-    SESSION_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    user_dir = _user_dir(session_key)
+    user_dir.mkdir(parents=True, exist_ok=True)
     record = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "session_key": session_key,
@@ -262,9 +268,7 @@ def append_turn_log(
         "bot_text": bot_text,
     }
     line = json.dumps(record, ensure_ascii=False) + "\n"
-    with (SESSION_LOG_DIR / f"{safe_key}.jsonl").open("a", encoding="utf-8") as f:
-        f.write(line)
-    with ALL_TURNS_LOG_PATH.open("a", encoding="utf-8") as f:
+    with _turns_file_path(session_key).open("a", encoding="utf-8") as f:
         f.write(line)
     return entry
 
@@ -273,8 +277,7 @@ def load_history_from_disk(user_key: str) -> list[dict]:
     key = normalize_user_key(user_key)
     if not key:
         return []
-    safe_key = safe_log_filename_key(key)
-    log_path = SESSION_LOG_DIR / f"{safe_key}.jsonl"
+    log_path = _turns_file_path(key)
     if not log_path.exists():
         return []
     turns: list[dict] = []
@@ -315,3 +318,97 @@ def get_or_load_key_history(user_key: str) -> list[dict]:
     if loaded:
         SESSION_HISTORIES[(key, "disk_history")].extend(loaded)
     return loaded
+
+
+def list_all_user_keys() -> list[str]:
+    keys: set[str] = set()
+
+    for k in QUESTIONNAIRE_STATES.keys():
+        norm = normalize_user_key(k)
+        if norm and norm != "admin":
+            keys.add(norm)
+
+    for (k, _sid) in SESSION_HISTORIES.keys():
+        norm = normalize_user_key(k)
+        if norm and norm != "admin":
+            keys.add(norm)
+
+    for k in ACTIVE_KEY_LEASES.keys():
+        norm = normalize_user_key(k)
+        if norm and norm != "admin":
+            keys.add(norm)
+
+    if USERS_DB_DIR.exists():
+        for entry in USERS_DB_DIR.iterdir():
+            if not entry.is_dir():
+                continue
+            q_file = entry / "questionnaire.json"
+            k = ""
+            if q_file.exists():
+                try:
+                    data = json.loads(q_file.read_text(encoding="utf-8"))
+                    if isinstance(data, dict):
+                        k = normalize_user_key(data.get("key"))
+                except (OSError, json.JSONDecodeError):
+                    k = ""
+            if not k:
+                k = normalize_user_key(entry.name)
+            if k and k != "admin":
+                keys.add(k)
+
+    return sorted(keys)
+
+
+def get_key_language(user_key: str, default: str = "en") -> str:
+    key = normalize_user_key(user_key)
+    if not key:
+        return default
+
+    q_state = load_questionnaire_state(key)
+    if q_state and q_state.get("language") in ("en", "zh"):
+        return str(q_state["language"])
+
+    log_path = _turns_file_path(key)
+    if log_path.exists():
+        last_lang: Optional[str] = None
+        with log_path.open("r", encoding="utf-8") as f:
+            for line in f:
+                raw = line.strip()
+                if not raw:
+                    continue
+                try:
+                    item = json.loads(raw)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(item, dict):
+                    lang = str(item.get("language") or "").strip().lower()
+                    if lang in ("en", "zh"):
+                        last_lang = lang
+        if last_lang:
+            return last_lang
+
+    return default
+
+
+def reset_user_key_data(user_key: str) -> None:
+    key = normalize_user_key(user_key)
+    if not key or key == "admin":
+        return
+
+    ACTIVE_KEY_LEASES.pop(key, None)
+    set_bot_playing_state(key, False)
+
+    matching_hist_keys = [k_pair for k_pair in SESSION_HISTORIES.keys() if k_pair[0] == key]
+    for k_pair in matching_hist_keys:
+        SESSION_HISTORIES.pop(k_pair, None)
+    QUESTIONNAIRE_STATES.pop(key, None)
+
+    user_dir = _user_dir(key)
+    if user_dir.exists():
+        for child in user_dir.iterdir():
+            if child.is_file():
+                child.unlink(missing_ok=True)
+        try:
+            user_dir.rmdir()
+        except OSError:
+            pass
