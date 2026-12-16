@@ -1,3 +1,4 @@
+import os
 import asyncio
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -5,6 +6,7 @@ import json
 from pathlib import Path
 import time
 from typing import Optional
+import uuid
 
 import gradio as gr
 import numpy as np
@@ -20,14 +22,118 @@ from dialogue_engine import (
 )
 from prompt import TAT_STAGES, build_initial_session_instruction
 
+_orig_webrtc_preprocess = WebRTC.preprocess
+
+
+def _safe_webrtc_preprocess(self, payload):
+    if payload is None:
+        return None
+    return _orig_webrtc_preprocess(self, payload)
+
+
+WebRTC.preprocess = _safe_webrtc_preprocess
+
 engine = LiveAudioEngine()
 
 LOG_ROOT = Path(__file__).resolve().parent / "logs"
 SESSION_LOG_DIR = LOG_ROOT / "sessions"
 ALL_TURNS_LOG_PATH = LOG_ROOT / "all_turns.jsonl"
 
+VALID_USER_KEYS = ("admin", "user")
+DEFAULT_USER_KEY = "user"
+MAX_CONCURRENT_SESSIONS = 3
+
+# Keyed by normalized user_key ("admin" or "user")
 SESSION_HISTORIES: dict[str, list[dict]] = defaultdict(list)
-LATEST_SESSION_KEY: dict[str, str] = {"current": "default"}
+ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
+ACTIVE_HANDLERS_LOCK = asyncio.Lock()
+
+CUSTOM_CSS = """
+#voice-stream {
+    overflow: hidden !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    min-height: 205px !important;
+    max-height: 265px !important;
+    height: auto !important;
+    padding: 8px 12px 14px 12px !important;
+    position: relative;
+    z-index: 5;
+    margin-bottom: 8px;
+}
+
+#voice-stream .audio-container {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    overflow: hidden !important;
+}
+
+#voice-stream .gradio-webrtc-waveContainer,
+#voice-stream .wave-container {
+    width: 100% !important;
+    height: 150px !important;
+    min-height: 150px !important;
+    max-height: 150px !important;
+    overflow: hidden !important;
+    position: relative;
+}
+
+#voice-stream .wave-svg {
+    width: 100% !important;
+    height: 150px !important;
+    overflow: visible !important;
+    transform: translateY(-28px) !important;
+    position: relative;
+}
+
+#voice-stream .button-wrap {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: auto !important;
+    max-width: 100% !important;
+    margin: 36px auto 4px auto !important;
+    transform: none !important;
+    position: relative !important;
+    z-index: 10;
+}
+
+#voice-stream .button-wrap > button {
+    width: auto !important;
+    max-width: 100% !important;
+    flex: 0 0 auto !important;
+    margin: 0 auto !important;
+}
+
+#chat-history {
+    position: relative;
+    z-index: 1;
+}
+"""
+
+
+def _normalize_user_key(raw_key: Optional[str]) -> str:
+    cleaned = (raw_key or "").strip().lower()
+    return cleaned if cleaned in VALID_USER_KEYS else DEFAULT_USER_KEY
+
+
+def _safe_log_filename_key(raw_key: Optional[str]) -> str:
+    cleaned = (raw_key or DEFAULT_USER_KEY).strip().lower()
+    safe = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in cleaned)
+    return safe or DEFAULT_USER_KEY
+
+
+def _format_messages(key: str, history: list[dict]) -> list[dict]:
+    messages: list[dict] = []
+    for turn in history:
+        u_t = (turn.get("user_text") or "").strip()
+        b_t = (turn.get("bot_text") or "").strip()
+        messages.append({"role": "user", "content": f"[{key}] {u_t or '[no transcript]'}"})
+        messages.append({"role": "assistant", "content": b_t or "[no response text]"})
+    return messages
 
 
 def _to_24k_1xN_float32(pcm_int16: np.ndarray) -> np.ndarray:
@@ -43,9 +149,10 @@ def _to_24k_1xN_float32(pcm_int16: np.ndarray) -> np.ndarray:
 
 
 def _append_jsonl(session_key: str, record: dict) -> None:
+    safe_key = _safe_log_filename_key(session_key)
     SESSION_LOG_DIR.mkdir(parents=True, exist_ok=True)
     line = json.dumps(record, ensure_ascii=False) + "\n"
-    with (SESSION_LOG_DIR / f"{session_key}.jsonl").open("a", encoding="utf-8") as f:
+    with (SESSION_LOG_DIR / f"{safe_key}.jsonl").open("a", encoding="utf-8") as f:
         f.write(line)
     with ALL_TURNS_LOG_PATH.open("a", encoding="utf-8") as f:
         f.write(line)
@@ -56,13 +163,15 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
     def __init__(self, expected_layout: str = "mono", output_sample_rate: int = 24000) -> None:
         super().__init__(expected_layout=expected_layout, output_sample_rate=output_sample_rate)
+        self._instance_id = uuid.uuid4().hex[:8]
         self._out_queue: asyncio.Queue = asyncio.Queue()
         self._session_cm = None
         self._session = None
         self._recv_task: Optional[asyncio.Task] = None
         self._conn_lock = asyncio.Lock()
         self._closed = False
-        self._session_key = "default"
+        self._session_key = DEFAULT_USER_KEY
+        self._client_session_id = self._instance_id
         self._stage = TAT_STAGES[0]
         self._language = "en"
         self._user_buf: list[str] = []
@@ -82,6 +191,20 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             expected_layout=self.expected_layout,
             output_sample_rate=self.output_sample_rate,
         )
+
+    async def _register_active_handler(self) -> None:
+        async with ACTIVE_HANDLERS_LOCK:
+            existing = ACTIVE_HANDLERS.get(self._instance_id)
+            if existing is None and len(ACTIVE_HANDLERS) >= MAX_CONCURRENT_SESSIONS:
+                print(
+                    f"[LIVE_STREAM] Warning: active sessions ({len(ACTIVE_HANDLERS)}) reached cap ({MAX_CONCURRENT_SESSIONS})",
+                    flush=True,
+                )
+            ACTIVE_HANDLERS[self._instance_id] = self
+
+    async def _unregister_active_handler(self) -> None:
+        async with ACTIVE_HANDLERS_LOCK:
+            ACTIVE_HANDLERS.pop(self._instance_id, None)
 
     async def _close_session_locked(self) -> None:
         if self._recv_task is not None and not self._recv_task.done():
@@ -114,27 +237,28 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             await self._close_session_locked()
 
             args = list(self.latest_args or [])
-            print(f"[LIVE_STREAM] latest_args={args!r}", flush=True)
+            print(f"[LIVE_STREAM] inst={self._instance_id} latest_args={args!r}", flush=True)
 
+            self._stage = TAT_STAGES[0]
+            self._client_session_id = self._instance_id
+
+            # FastRTC passes ['__webrtc_value__', webrtc_id, lang_dd, locked_key_box]
             if len(args) >= 4 and args[0] == "__webrtc_value__":
-                self._session_key = str(args[1] or "default")
-                self._stage = str(args[2] or TAT_STAGES[0])
-                self._language = str(args[3] or "en")
-            elif len(args) >= 3:
-                self._session_key = str(args[0] or "default")
-                self._stage = str(args[1] or TAT_STAGES[0])
                 self._language = str(args[2] or "en")
+                self._session_key = _normalize_user_key(str(args[3] or DEFAULT_USER_KEY))
+            elif len(args) >= 3:
+                # [webrtc_placeholder, lang_dd, locked_key_box]
+                self._language = str(args[1] or "en")
+                self._session_key = _normalize_user_key(str(args[2] or DEFAULT_USER_KEY))
             elif len(args) == 2:
-                self._stage = str(args[0] or TAT_STAGES[0])
                 self._language = str(args[1] or "en")
             elif len(args) == 1:
-                self._stage = str(args[0] or TAT_STAGES[0])
+                self._language = str(args[0] or "en")
 
-            LATEST_SESSION_KEY["current"] = self._session_key
+            if self._session_key not in VALID_USER_KEYS:
+                self._session_key = DEFAULT_USER_KEY
 
-            if self._session_key != "default" and SESSION_HISTORIES.get("default"):
-                SESSION_HISTORIES[self._session_key].extend(SESSION_HISTORIES["default"])
-                SESSION_HISTORIES["default"].clear()
+            await self._register_active_handler()
 
             base_instruction = build_initial_session_instruction(self._stage, self._language)
             prior_turns = SESSION_HISTORIES.get(self._session_key, [])
@@ -147,7 +271,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._session = await self._session_cm.__aenter__()
             self._recv_task = asyncio.create_task(self._receive_loop())
             print(
-                f"[LIVE_STREAM] Session opened key={self._session_key} stage={self._stage!r}",
+                f"[LIVE_STREAM] Session opened key={self._session_key} sid={self._client_session_id} lang={self._language!r}",
                 flush=True,
             )
 
@@ -189,7 +313,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         in_tx = getattr(server_content, "input_transcription", None)
                         if in_tx and getattr(in_tx, "text", None):
                             if not self._user_buf:
-                                print(f"[TIMING] first_in_tx text={in_tx.text!r}", flush=True)
+                                print(f"[TIMING] first_in_tx key={self._session_key} text={in_tx.text!r}", flush=True)
                             self._user_buf.append(in_tx.text)
 
                         out_tx = getattr(server_content, "output_transcription", None)
@@ -229,11 +353,15 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                             if self._awaiting_initial_greeting and not u_text and b_text:
                                 u_text = "[Greeting]"
                             self._awaiting_initial_greeting = False
-                            print(f"[LIVE_EVENT] turn_complete | you={u_text!r} | bot={b_text!r}", flush=True)
+                            print(
+                                f"[LIVE_EVENT] turn_complete | key={self._session_key} | you={u_text!r} | bot={b_text!r}",
+                                flush=True,
+                            )
                             if u_text or b_text:
                                 SESSION_HISTORIES[self._session_key].append(
                                     {
                                         "stage": self._stage,
+                                        "session_id": self._client_session_id,
                                         "user_text": u_text,
                                         "bot_text": b_text,
                                     }
@@ -243,6 +371,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                     {
                                         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
                                         "session_key": self._session_key,
+                                        "session_id": self._client_session_id,
                                         "stage": self._stage,
                                         "language": self._language,
                                         "user_text": u_text,
@@ -289,7 +418,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
         self._rx_frame_count += 1
         if self._rx_frame_count % 50 == 1:
-            print(f"[MIC_RX] frames={self._rx_frame_count} sr={src_sr} rms={frame_rms:.4f}", flush=True)
+            print(f"[MIC_RX] key={self._session_key} frames={self._rx_frame_count} sr={src_sr} rms={frame_rms:.4f}", flush=True)
 
         now = time.monotonic()
         onset_thresh = 0.11
@@ -355,89 +484,152 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._closed = True
         async with self._conn_lock:
             await self._close_session_locked()
+        await self._unregister_active_handler()
         await self._out_queue.put(None)
 
 
-def sync_transcript(last_count: int):
-    key = LATEST_SESSION_KEY.get("current") or "default"
+def sync_transcript(last_count: int, locked_key: Optional[str], current_messages: Optional[list[dict]]):
+    key = _normalize_user_key(locked_key)
     history = SESSION_HISTORIES.get(key, [])
-    if len(history) == last_count:
+    ui_empty = not current_messages
+    if len(history) == last_count and not ui_empty:
         return gr.skip(), last_count, gr.skip()
 
-    messages: list[dict] = []
-    for turn in history:
-        u_t = (turn.get("user_text") or "").strip()
-        b_t = (turn.get("bot_text") or "").strip()
-        messages.append({"role": "user", "content": f"[{key}] {u_t or '[no transcript]'}"})
-        messages.append({"role": "assistant", "content": b_t or "[no response text]"})
-
-    return messages, len(history), f"Session {key} · Completed turns: {len(history)}"
+    messages = _format_messages(key, history)
+    return messages, len(history), f"User '{key}' · Completed turns: {len(history)}"
 
 
-def clear_chat():
-    key = LATEST_SESSION_KEY.get("current") or "default"
-    SESSION_HISTORIES[key].clear()
-    SESSION_HISTORIES["default"].clear()
-    return [], 0, "Conversation cleared."
+def _new_session_id() -> str:
+    return uuid.uuid4().hex[:8]
+
+
+def _initialize_session(choice: str, raw_user_key: str):
+    selected_lang = "zh" if choice == "zh" else "en"
+    selected_key = _normalize_user_key(raw_user_key)
+    history = SESSION_HISTORIES.get(selected_key, [])
+    messages = _format_messages(selected_key, history)
+
+    return (
+        gr.update(value=selected_lang, interactive=False),
+        gr.update(value=selected_key, interactive=False),
+        gr.update(visible=False),
+        gr.update(visible=True),
+        messages,
+        len(history),
+        f"Initialized as '{selected_key}' ({selected_lang}) · Prior turns: {len(history)}. Click Record to start.",
+    )
 
 
 def build_ui() -> gr.Blocks:
     handler = LiveGeminiStreamHandler()
 
-    with gr.Blocks(title="MindMirror — Live Conversational Stream") as demo:
+    with gr.Blocks(title="MindMirror — Live Conversational Stream", css=CUSTOM_CSS) as demo:
         gr.Markdown("### MindMirror Continuous Live Voice Dialogue")
 
         rendered_count_state = gr.State(0)
+        session_id_state = gr.State(_new_session_id)
+        en_state = gr.State("en")
+        zh_state = gr.State("zh")
 
-        with gr.Row():
-            stage_dd = gr.Dropdown(
-                choices=TAT_STAGES,
-                value=TAT_STAGES[0],
-                label="Initial TAT Stage",
+        with gr.Group(visible=True) as init_panel:
+            gr.Markdown("#### Initialize Session")
+            gr.Markdown("Enter key code ('admin' or 'user') and choose language. Both lock after initialization.")
+
+            user_key_box = gr.Textbox(
+                label="Key Code ('admin' or 'user')",
+                value=DEFAULT_USER_KEY,
+                placeholder="admin or user",
                 interactive=True,
             )
-            lang_dd = gr.Dropdown(
-                choices=["en", "zh"],
-                value="en",
-                label="Language",
-                interactive=True,
-            )
-            clear_btn = gr.Button("Clear Chat", variant="secondary", interactive=True)
 
-        with gr.Row():
+            with gr.Row():
+                pick_en_btn = gr.Button("Start with English (en)", variant="primary")
+                pick_zh_btn = gr.Button("Start with 中文 (zh)", variant="secondary")
+
+        with gr.Column(visible=False) as main_ui:
+            with gr.Row(visible=False):
+                lang_dd = gr.Dropdown(
+                    choices=["en", "zh"],
+                    value="en",
+                    label="Language (Locked)",
+                    interactive=False,
+                )
+                locked_key_box = gr.Textbox(
+                    label="Key Code (Locked)",
+                    value=DEFAULT_USER_KEY,
+                    interactive=False,
+                )
+
             webrtc = WebRTC(
                 mode="send-receive",
                 modality="audio",
                 label="Live Voice Stream",
+                elem_id="voice-stream",
+                button_labels={
+                    "start": "Start Chat",
+                    "stop": "Stop",
+                    "waiting": "Connecting...",
+                },
+                rtc_configuration={"iceServers": [{"urls": "stun:stun.l.google.com:19302"}]},
             )
 
-        status_box = gr.Textbox(label="Status", interactive=False)
+            status_box = gr.Textbox(
+                label="Status",
+                value="Waiting for initialization...",
+                interactive=False,
+            )
 
-        chatbot = gr.Chatbot(
-            label="Conversation History",
-            height=420,
-            type="messages",
-            allow_tags=False,
+            chatbot = gr.Chatbot(
+                label="Conversation History",
+                height=220,
+                type="messages",
+                allow_tags=False,
+                elem_id="chat-history",
+            )
+
+        pick_en_btn.click(
+            fn=_initialize_session,
+            inputs=[en_state, user_key_box],
+            outputs=[
+                lang_dd,
+                locked_key_box,
+                init_panel,
+                main_ui,
+                chatbot,
+                rendered_count_state,
+                status_box,
+            ],
+            queue=False,
+        )
+        pick_zh_btn.click(
+            fn=_initialize_session,
+            inputs=[zh_state, user_key_box],
+            outputs=[
+                lang_dd,
+                locked_key_box,
+                init_panel,
+                main_ui,
+                chatbot,
+                rendered_count_state,
+                status_box,
+            ],
+            queue=False,
         )
 
         timer = gr.Timer(2.0)
         timer.tick(
             fn=sync_transcript,
-            inputs=[rendered_count_state],
+            inputs=[rendered_count_state, locked_key_box, chatbot],
             outputs=[chatbot, rendered_count_state, status_box],
             queue=False,
         )
 
         webrtc.stream(
             fn=handler,
-            inputs=[webrtc, stage_dd, lang_dd],
+            inputs=[webrtc, lang_dd, locked_key_box],
             outputs=[webrtc],
-        )
-        clear_btn.click(
-            fn=clear_chat,
-            inputs=None,
-            outputs=[chatbot, rendered_count_state, status_box],
-            queue=False,
+            concurrency_limit=MAX_CONCURRENT_SESSIONS,
+            send_input_on="change",
         )
 
     demo.queue()
@@ -446,7 +638,8 @@ def build_ui() -> gr.Blocks:
 
 def main() -> None:
     demo = build_ui()
-    demo.launch()
+    host = os.getenv("GRADIO_SERVER_NAME", "0.0.0.0")
+    demo.launch(server_name=host, server_port=7860)
 
 
 if __name__ == "__main__":
