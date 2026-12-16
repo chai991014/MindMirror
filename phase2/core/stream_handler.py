@@ -1,6 +1,6 @@
 import asyncio
-from typing import Optional
 import time
+from typing import Optional
 import uuid
 
 import numpy as np
@@ -8,19 +8,19 @@ from fastrtc import AsyncStreamHandler, WebRTC
 from google.genai import types
 from websockets.exceptions import ConnectionClosed
 
-from dialogue_engine import (
+from core.dialogue_engine import (
     LiveAudioEngine,
     _sanitize_pcm16_bytes,
     build_turn_instruction,
     float32_to_pcm16_16k_bytes,
 )
-from prompt import (
+from core.prompt import (
     TAT_STAGES,
     build_initial_session_instruction,
     build_session_greeting_prompt,
     build_silence_nudge_prompt,
 )
-from session_manager import (
+from services.session_manager import (
     ACTIVE_KEY_LEASES,
     BOT_PLAYING_KEYS,
     BOT_PLAYING_UNTIL,
@@ -172,7 +172,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._stage = TAT_STAGES[0]
             self._client_session_id = self._instance_id
 
-            # FastRTC passes ['__webrtc_value__', webrtc_id, lang_dd, locked_key_box, session_id]
             if len(args) >= 4 and args[0] == "__webrtc_value__":
                 self._language = str(args[2] or "en")
                 self._session_key = normalize_user_key(str(args[3] or ""))

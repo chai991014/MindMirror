@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
 
-from dialogue_engine import LiveAudioEngine
-from ui import build_ui
+from core.dialogue_engine import LiveAudioEngine
+from ui.main_view import build_ui
 
 BASE_DIR = Path(__file__).resolve().parent
 CSS_PATH = BASE_DIR / "assets" / "app.css"

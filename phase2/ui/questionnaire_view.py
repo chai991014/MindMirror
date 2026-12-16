@@ -1,0 +1,115 @@
+from typing import Optional
+
+import gradio as gr
+
+from services.admin_manager import is_user_key_registered
+from services.questionnaire_store import (
+    NUM_QUESTIONS,
+    QUESTIONS_EN,
+    RATING_CHOICES_EN,
+    choices_for_lang,
+    pad_ratings,
+    questions_for_lang,
+    rating_to_choice,
+    save_questionnaire_state,
+    unanswered_indices,
+)
+from services.session_manager import normalize_user_key
+
+
+def build_questionnaire_status(lang: str, ratings: list[Optional[int]], extra_note: str = "") -> str:
+    missing = unanswered_indices(ratings)
+    is_zh = str(lang or "").strip().lower().startswith("zh")
+    if not missing:
+        base = (
+            "所有题目均已选择评分，可以点击“完成并进入对话”。"
+            if is_zh
+            else "All items rated. Click 'Complete & Continue to Conversation' to proceed."
+        )
+    else:
+        missing_str = ", ".join(f"#{n}" for n in missing)
+        base = (
+            f"尚有未作答题目：{missing_str}（共 {len(missing)} 题）。请全部选择后再进入对话。"
+            if is_zh
+            else f"Unanswered items remaining: {missing_str} ({len(missing)} left). Please select a rating for all items."
+        )
+    return f"{extra_note}\n{base}".strip() if extra_note else base
+
+
+def open_questionnaire_updates(
+    selected_key: str,
+    selected_lang: str,
+    ratings: list[Optional[int]],
+    note: str = "",
+):
+    norm_lang = "zh" if str(selected_lang or "").strip().lower().startswith("zh") else "en"
+    padded = pad_ratings(ratings)
+    qs = questions_for_lang(norm_lang)
+    choices = choices_for_lang(norm_lang)
+    status_md = build_questionnaire_status(norm_lang, padded, extra_note=note)
+
+    q_updates = [
+        gr.update(
+            label=qs[i],
+            choices=choices,
+            value=rating_to_choice(padded[i], norm_lang),
+            interactive=True,
+        )
+        for i in range(NUM_QUESTIONS)
+    ]
+
+    return (
+        gr.update(value=norm_lang, interactive=False),
+        gr.update(value=selected_key, interactive=False),
+        gr.update(visible=False),  # init_panel
+        gr.update(visible=False),  # lang_panel
+        gr.update(visible=True),   # questionnaire_panel
+        gr.update(visible=False),  # admin_panel
+        gr.update(visible=False),  # main_ui
+        gr.update(visible=False),  # expired_panel
+        status_md,
+        gr.update(value="", visible=False),
+        *q_updates,
+    )
+
+
+def save_questionnaire_progress(raw_user_key: str, lang_val: str, *answers):
+    selected_key = normalize_user_key(raw_user_key)
+    if not selected_key or selected_key == "admin" or not is_user_key_registered(selected_key):
+        return "Error: Missing or unregistered participant key."
+    ratings = pad_ratings(list(answers))
+    save_questionnaire_state(selected_key, lang_val, ratings, completed=False)
+    note = "已自动保存当前选择。" if str(lang_val).startswith("zh") else "Selection saved automatically."
+    return build_questionnaire_status(lang_val, ratings, extra_note=note)
+
+
+def build_questionnaire_panel():
+    with gr.Column(visible=False) as questionnaire_panel:
+        gr.Markdown(
+            "## Pre-Session Questionnaire\n"
+            "Select a rating from **1** to **5** for each statement below."
+        )
+
+        q_status_md = gr.Markdown("")
+
+        q_boxes: list[gr.Radio] = []
+        for idx in range(NUM_QUESTIONS):
+            radio = gr.Radio(
+                choices=RATING_CHOICES_EN,
+                value=None,
+                label=QUESTIONS_EN[idx],
+                interactive=True,
+            )
+            q_boxes.append(radio)
+
+        submit_q_btn = gr.Button(
+            "Complete & Continue to Conversation",
+            variant="primary",
+        )
+
+    return {
+        "questionnaire_panel": questionnaire_panel,
+        "q_status_md": q_status_md,
+        "q_boxes": q_boxes,
+        "submit_q_btn": submit_q_btn,
+    }

@@ -1,0 +1,311 @@
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import shutil
+from typing import Optional
+
+import gradio as gr
+
+from services.questionnaire_store import (
+    NUM_QUESTIONS,
+    QUESTIONNAIRE_STATES,
+    choices_for_lang,
+    clear_questionnaire_state,
+    load_questionnaire_state,
+    pad_ratings,
+    questions_for_lang,
+)
+from services.session_manager import (
+    ACTIVE_KEY_LEASES,
+    SESSION_HISTORIES,
+    USERS_DB_DIR,
+    clear_user_session_state,
+    get_or_load_key_history,
+    normalize_user_key,
+    turns_file_path,
+    user_dir,
+)
+
+
+def _user_meta_file_path(user_key: str) -> Path:
+    return user_dir(user_key) / "user.json"
+
+
+def _write_user_meta(key: str) -> None:
+    target_dir = user_dir(key)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    meta_path = _user_meta_file_path(key)
+    if not meta_path.exists():
+        meta = {
+            "key": key,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def is_user_key_registered(raw_key: Optional[str]) -> bool:
+    key = normalize_user_key(raw_key)
+    if not key or key == "admin":
+        return False
+    if key in QUESTIONNAIRE_STATES or key in ACTIVE_KEY_LEASES:
+        return True
+    if any(k == key for (k, _sid) in SESSION_HISTORIES.keys()):
+        return True
+    return user_dir(key).is_dir()
+
+
+def list_all_user_keys() -> list[str]:
+    keys: set[str] = set()
+
+    for k in QUESTIONNAIRE_STATES.keys():
+        norm = normalize_user_key(k)
+        if norm and norm != "admin":
+            keys.add(norm)
+
+    for (k, _sid) in SESSION_HISTORIES.keys():
+        norm = normalize_user_key(k)
+        if norm and norm != "admin":
+            keys.add(norm)
+
+    for k in ACTIVE_KEY_LEASES.keys():
+        norm = normalize_user_key(k)
+        if norm and norm != "admin":
+            keys.add(norm)
+
+    if USERS_DB_DIR.exists():
+        for entry in USERS_DB_DIR.iterdir():
+            if not entry.is_dir():
+                continue
+            q_file = entry / "questionnaire.json"
+            k = ""
+            if q_file.exists():
+                try:
+                    data = json.loads(q_file.read_text(encoding="utf-8"))
+                    if isinstance(data, dict):
+                        k = normalize_user_key(data.get("key"))
+                except (OSError, json.JSONDecodeError):
+                    k = ""
+            if not k:
+                k = normalize_user_key(entry.name)
+            if k and k != "admin":
+                keys.add(k)
+
+    return sorted(keys)
+
+
+def get_key_language(user_key: str, default: str = "en") -> str:
+    key = normalize_user_key(user_key)
+    if not key:
+        return default
+
+    q_state = load_questionnaire_state(key)
+    if q_state and q_state.get("language") in ("en", "zh"):
+        return str(q_state["language"])
+
+    log_path = turns_file_path(key)
+    if log_path.exists():
+        last_lang: Optional[str] = None
+        with log_path.open("r", encoding="utf-8") as f:
+            for line in f:
+                raw = line.strip()
+                if not raw:
+                    continue
+                try:
+                    item = json.loads(raw)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(item, dict):
+                    lang = str(item.get("language") or "").strip().lower()
+                    if lang in ("en", "zh"):
+                        last_lang = lang
+        if last_lang:
+            return last_lang
+
+    return default
+
+
+def register_user_key(raw_key: Optional[str]) -> tuple[bool, str, str]:
+    key = normalize_user_key(raw_key)
+    if not key:
+        return False, "", "Error: Please enter a valid user key."
+    if key == "admin":
+        return False, key, "Error: 'admin' is reserved and cannot be added as a participant key."
+    if is_user_key_registered(key):
+        return False, key, f"Error: Key '{key}' already exists in user_db."
+
+    _write_user_meta(key)
+    return True, key, f"Added user key **`{key}`** to `user_db`."
+
+
+def reset_user_key_data(user_key: str) -> None:
+    key = normalize_user_key(user_key)
+    if not key or key == "admin":
+        return
+
+    clear_user_session_state(key, delete_turns_file=True)
+    clear_questionnaire_state(key, delete_file=True)
+    _write_user_meta(key)
+
+
+def delete_user_key(user_key: Optional[str]) -> tuple[bool, str, str]:
+    key = normalize_user_key(user_key)
+    if not key:
+        return False, "", "Error: Please select a participant key to delete."
+    if key == "admin":
+        return False, key, "Error: 'admin' cannot be deleted."
+    if not is_user_key_registered(key):
+        return False, key, f"Error: Key '{key}' is not registered in user_db."
+
+    clear_user_session_state(key, delete_turns_file=False)
+    clear_questionnaire_state(key, delete_file=False)
+
+    target_dir = user_dir(key)
+    if target_dir.exists():
+        shutil.rmtree(target_dir, ignore_errors=True)
+
+    return True, key, f"Deleted user key **`{key}`** and removed its folder from `user_db`."
+
+
+def build_admin_user_rows() -> list[list[str]]:
+    rows: list[list[str]] = []
+    for k in list_all_user_keys():
+        q_state = load_questionnaire_state(k)
+        lang = get_key_language(k, default="en")
+        q_status = (
+            "Completed"
+            if (q_state and q_state.get("completed"))
+            else ("In Progress" if q_state else "Not Started")
+        )
+        turns_count = len(get_or_load_key_history(k))
+        rows.append([k, lang, q_status, str(turns_count)])
+    return rows
+
+
+def admin_refresh_updates(preferred_key: Optional[str] = None):
+    keys = list_all_user_keys()
+    rows = build_admin_user_rows()
+    selected = preferred_key if (preferred_key in keys) else (keys[0] if keys else None)
+    return (
+        rows,
+        gr.update(choices=keys, value=selected, interactive=bool(keys)),
+    )
+
+
+def admin_view_questionnaire(target_key: Optional[str]) -> str:
+    key = normalize_user_key(target_key)
+    if not key:
+        return "Select a participant key to view its questionnaire answers."
+
+    q_state = load_questionnaire_state(key)
+    if not q_state:
+        return f"### Questionnaire — `{key}`\nNo questionnaire record found for this key."
+
+    lang = q_state.get("language") or "en"
+    completed = bool(q_state.get("completed"))
+    ratings = pad_ratings(q_state.get("answers"))
+    qs = questions_for_lang(lang)
+    choices = choices_for_lang(lang)
+
+    lines = [
+        f"### Questionnaire — `{key}`",
+        f"- **Language:** `{lang}`",
+        f"- **Status:** `{'Completed' if completed else 'Incomplete'}`",
+        "",
+    ]
+    for i in range(NUM_QUESTIONS):
+        val = ratings[i]
+        label_str = choices[val - 1] if isinstance(val, int) and 1 <= val <= 5 else "Unanswered"
+        lines.append(f"**{qs[i]}**  \nAnswer: `{label_str}`")
+    return "\n\n".join(lines)
+
+
+def admin_view_history(target_key: Optional[str]) -> str:
+    key = normalize_user_key(target_key)
+    if not key:
+        return "Select a participant key to view its conversation history."
+
+    turns = get_or_load_key_history(key)
+    if not turns:
+        return f"### Conversation History — `{key}`\nNo conversation history found for this key."
+
+    lines = [f"### Conversation History — `{key}` ({len(turns)} turns)", ""]
+    for idx, turn in enumerate(turns, start=1):
+        u_t = (turn.get("user_text") or "").strip() or "[no transcript]"
+        b_t = (turn.get("bot_text") or "").strip() or "[no response text]"
+        stage = turn.get("stage") or ""
+        lines.append(f"**Turn {idx}** ({stage})  \n- **User:** {u_t}  \n- **Assistant:** {b_t}")
+    return "\n\n".join(lines)
+
+
+def admin_load_key_details(target_key: Optional[str]) -> tuple[str, str]:
+    return (
+        admin_view_questionnaire(target_key),
+        admin_view_history(target_key),
+    )
+
+
+def admin_add_user_key(new_raw_key: Optional[str], current_target_key: Optional[str]):
+    ok, key, msg = register_user_key(new_raw_key)
+    preferred = key if ok else normalize_user_key(current_target_key) or None
+    rows, dd_upd = admin_refresh_updates(preferred_key=preferred)
+    selected_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
+    q_md, hist_md = admin_load_key_details(selected_key)
+    next_box_val = "" if ok else (new_raw_key or "")
+    return (
+        rows,
+        dd_upd,
+        msg,
+        q_md,
+        hist_md,
+        next_box_val,
+    )
+
+
+def admin_reset_key(target_key: Optional[str]):
+    key = normalize_user_key(target_key)
+    if not key:
+        rows, dd_upd = admin_refresh_updates()
+        return (
+            rows,
+            dd_upd,
+            "Select a participant key to reset.",
+            "No key selected.",
+            "No key selected.",
+        )
+
+    reset_user_key_data(key)
+    rows, dd_upd = admin_refresh_updates(preferred_key=key)
+    next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
+    q_md, hist_md = admin_load_key_details(next_key)
+    return (
+        rows,
+        dd_upd,
+        f"Questionnaire, conversation history, and active lease for key **`{key}`** have been reset.",
+        q_md,
+        hist_md,
+    )
+
+
+def admin_delete_user(target_key: Optional[str]):
+    key = normalize_user_key(target_key)
+    if not key:
+        rows, dd_upd = admin_refresh_updates()
+        return (
+            rows,
+            dd_upd,
+            "Select a participant key to delete.",
+            "No key selected.",
+            "No key selected.",
+        )
+
+    _ok, _norm_key, msg = delete_user_key(key)
+    rows, dd_upd = admin_refresh_updates()
+    next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
+    q_md, hist_md = admin_load_key_details(next_key)
+    return (
+        rows,
+        dd_upd,
+        msg,
+        q_md,
+        hist_md,
+    )
