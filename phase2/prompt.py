@@ -136,3 +136,60 @@ def build_stage_transition_cue(next_stage: str, language: str = "en") -> str:
         f"into {cfg.stage_name}. Objective: {cfg.objective}. Guidance: {cfg.en_guidance} "
         f"Keep the conversation continuous and never mention this cue or internal stage names.]"
     )
+
+
+def build_session_greeting_prompt(language: str = "en", is_returning: bool = False) -> str:
+    """Builds the opening greeting prompt for either a new session or a returning session."""
+    is_zh = language.lower().startswith("zh")
+
+    if is_returning:
+        if is_zh:
+            return (
+                "参与者正在回到之前的对话中（上方已有历史对话记录）。"
+                "请用一句简短自然的中文热情欢迎他们回来，顺着之前的对话自然衔接，并提出一个自然的延续问题，不要重复之前问过的问题。"
+            )
+        return (
+            "The participant is returning to an existing session with prior conversation history above. "
+            "Greet them warmly back in one short, natural sentence, acknowledge continuing from where you left off, "
+            "and ask a natural follow-up to resume without repeating earlier questions."
+        )
+
+    if is_zh:
+        return "请用中文语音回答并开始对话：用一句简短自然的中文问候语向对方打招呼，并提出一个轻松的开场问题。"
+    return (
+        "Start the session now by greeting the participant warmly in one short, natural sentence "
+        "and asking an easy opening question to begin."
+    )
+
+
+def build_silence_nudge_prompt(language: str = "en", attempt: int = 1, max_attempts: int = 3) -> str:
+    """Builds a spoken check-in prompt when the participant stays silent."""
+    is_zh = language.lower().startswith("zh")
+    is_final = attempt >= max_attempts
+
+    if is_zh:
+        if is_final:
+            return (
+                "[系统提示：参与者已经沉默了一段时间。请用一句简短、自然、友好的中文语音询问对方是否还在、"
+                "是不是在说话但声音太小需要大声一点，或者想聊些什么。"
+                "注意：绝对不要说“没关系、不说话也可以、保持安静也没事”，也绝对不要提到网络差、信号弱、掉线或重新连接。]"
+            )
+        return (
+            "[系统提示：参与者暂时没有说话。请用一句简短自然的中文语音轻轻问问对方是不是在说话、"
+            "是否需要提高一点音量，或者有没有想聊的内容，像真实对话一样自然衔接。"
+            "注意：不要说“没关系、不说话也可以、保持安静也没事”，也不要提到信号弱、网络不好、掉线或重连。]"
+        )
+
+    if is_final:
+        return (
+            "[System cue: The participant has been silent for a while. Ask in one short, natural, friendly "
+            "spoken sentence if they are still there, if they are trying to speak and should speak a bit louder, "
+            "or what they would like to talk about. Do NOT say it is okay to stay quiet or remain silent, "
+            "and do NOT mention weak signal, bad connection, dropping out, or reconnecting.]"
+        )
+    return (
+        "[System cue: The participant has been quiet. Ask in one short, natural spoken sentence if they are "
+        "speaking, if they could speak a little louder, or if there is anything they want to share, "
+        "sounding like a natural conversation. Do NOT say it is okay to stay quiet or remain silent, "
+        "and do NOT mention weak signal, bad connection, dropping out, or reconnecting.]"
+    )
