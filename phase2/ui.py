@@ -9,6 +9,7 @@ from session_manager import (
     ACTIVE_KEY_LEASES,
     KEY_LEASE_TTL_SEC,
     format_messages,
+    get_last_history_language,
     get_or_load_key_history,
     is_bot_audio_playing,
     is_lease_valid,
@@ -85,16 +86,39 @@ def sync_transcript(
     )
 
 
-def initialize_session(choice: str, raw_user_key: str):
-    selected_lang = "zh" if choice == "zh" else "en"
+def _start_session_with_key_and_lang(selected_key: str, selected_lang: str, history: list[dict]):
+    norm_lang = "zh" if str(selected_lang or "").strip().lower().startswith("zh") else "en"
+    now = time.monotonic()
+    sid = new_session_id()
+    ACTIVE_KEY_LEASES[selected_key] = {"session_id": sid, "last_seen": now}
+    messages = format_messages(selected_key, history)
+
+    return (
+        gr.update(value=norm_lang, interactive=False),
+        gr.update(value=selected_key, interactive=False),
+        gr.update(visible=False),  # init_panel
+        gr.update(visible=False),  # lang_panel
+        gr.update(visible=True),   # main_ui
+        gr.update(visible=False),  # expired_panel
+        messages,
+        0,
+        sid,
+        f"Initialized as '{selected_key}' ({norm_lang}) · Session {sid} · Prior turns: {len(history)}.",
+        gr.update(value="", visible=False),
+        f"{int(KEY_LEASE_TTL_SEC)}s",
+    )
+
+
+def continue_with_key(raw_user_key: str):
     selected_key = normalize_user_key(raw_user_key)
 
     if not selected_key:
-        err_msg = "Error: Please enter a key code before starting a session."
+        err_msg = "Error: Please enter a key code before continuing."
         return (
             gr.skip(),
             gr.skip(),
             gr.update(visible=True),
+            gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.skip(),
@@ -117,6 +141,7 @@ def initialize_session(choice: str, raw_user_key: str):
             gr.update(visible=True),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.skip(),
             gr.skip(),
@@ -125,23 +150,83 @@ def initialize_session(choice: str, raw_user_key: str):
             gr.skip(),
         )
 
-    sid = new_session_id()
-    ACTIVE_KEY_LEASES[selected_key] = {"session_id": sid, "last_seen": now}
     history = get_or_load_key_history(selected_key)
-    messages = format_messages(selected_key, history)
+    if history:
+        prior_lang = get_last_history_language(selected_key, default="en")
+        return _start_session_with_key_and_lang(selected_key, prior_lang, history)
 
     return (
-        gr.update(value=selected_lang, interactive=False),
-        gr.update(value=selected_key, interactive=False),
-        gr.update(visible=False),
-        gr.update(visible=True),
-        gr.update(visible=False),
-        messages,
-        0,
-        sid,
-        f"Initialized as '{selected_key}' ({selected_lang}) · Session {sid} · Prior turns: {len(history)}.",
+        gr.skip(),
+        gr.skip(),
+        gr.update(visible=False),  # init_panel
+        gr.update(visible=True),   # lang_panel
+        gr.update(visible=False),  # main_ui
+        gr.update(visible=False),  # expired_panel
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
+        gr.skip(),
         gr.update(value="", visible=False),
-        f"{int(KEY_LEASE_TTL_SEC)}s",
+        gr.skip(),
+    )
+
+
+def initialize_new_user_session(choice: Optional[str], raw_user_key: str):
+    raw_choice = str(choice or "").strip().lower()
+    selected_lang = "zh" if ("zh" in raw_choice or "中文" in raw_choice) else "en"
+    selected_key = normalize_user_key(raw_user_key)
+
+    if not selected_key:
+        err_msg = "Error: Please enter a key code before starting a session."
+        return (
+            gr.skip(),
+            gr.skip(),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            err_msg,
+            gr.update(value=err_msg, visible=True),
+            gr.skip(),
+        )
+
+    now = time.monotonic()
+    prune_expired_leases(now)
+    existing = ACTIVE_KEY_LEASES.get(selected_key)
+    if existing:
+        existing_sid = existing.get("session_id", "active")
+        err_msg = f"Error: Key '{selected_key}' is currently active on another device (Session {existing_sid})."
+        return (
+            gr.skip(),
+            gr.skip(),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            err_msg,
+            gr.update(value=err_msg, visible=True),
+            gr.skip(),
+        )
+
+    history = get_or_load_key_history(selected_key)
+    if history:
+        prior_lang = get_last_history_language(selected_key, default=selected_lang)
+        return _start_session_with_key_and_lang(selected_key, prior_lang, history)
+
+    return _start_session_with_key_and_lang(selected_key, selected_lang, history)
+
+
+def back_to_key_entry():
+    return (
+        gr.update(visible=True),   # init_panel
+        gr.update(visible=False),  # lang_panel
+        gr.update(value="", visible=False),
     )
 
 
@@ -157,6 +242,7 @@ def return_to_start(locked_key: Optional[str], sid: Optional[str]):
             gr.skip(),
             gr.skip(),
             gr.skip(),
+            gr.skip(),
         )
     clean_sid = str(sid or "").strip()
     current = ACTIVE_KEY_LEASES.get(key)
@@ -164,9 +250,10 @@ def return_to_start(locked_key: Optional[str], sid: Optional[str]):
         ACTIVE_KEY_LEASES.pop(key, None)
     set_bot_playing_state(key, False)
     return (
-        gr.update(visible=True),
-        gr.update(visible=False),
-        gr.update(visible=False),
+        gr.update(visible=True),   # init_panel
+        gr.update(visible=False),  # lang_panel
+        gr.update(visible=False),  # main_ui
+        gr.update(visible=False),  # expired_panel
         gr.update(value="", visible=False),
         "",
         "",
@@ -190,13 +277,11 @@ def build_ui(
 
         rendered_count_state = gr.State(0)
         session_id_state = gr.State(new_session_id())
-        en_state = gr.State("en")
-        zh_state = gr.State("zh")
 
         with gr.Column(visible=True) as init_panel:
             gr.Markdown(
                 "## Welcome to MindMirror\n"
-                "Enter your participant key code and select your preferred spoken language to begin."
+                "Enter your participant key code to continue."
             )
 
             user_key_box = gr.Textbox(
@@ -206,20 +291,10 @@ def build_ui(
                 interactive=True,
             )
 
-            gr.Markdown("---")
-
-            gr.Markdown("**Select Spoken Language**")
-            with gr.Row(equal_height=True):
-                pick_en_btn = gr.Button(
-                    "Start in English (EN)",
-                    variant="primary",
-                    scale=1,
-                )
-                pick_zh_btn = gr.Button(
-                    "开始中文对话 (ZH)",
-                    variant="secondary",
-                    scale=1,
-                )
+            continue_btn = gr.Button(
+                "Continue",
+                variant="primary",
+            )
 
             init_error_box = gr.Textbox(
                 label="Session Notice",
@@ -228,6 +303,30 @@ def build_ui(
                 interactive=False,
                 visible=False,
             )
+
+        with gr.Column(visible=False) as lang_panel:
+            gr.Markdown(
+                "## Select Spoken Language\n"
+            )
+
+            lang_select_dd = gr.Dropdown(
+                choices=["English (en)", "中文 (zh)"],
+                value="English (en)",
+                label="Spoken Language",
+                interactive=True,
+            )
+
+            with gr.Row(equal_height=True):
+                start_lang_btn = gr.Button(
+                    "Continue",
+                    variant="primary",
+                    scale=1,
+                )
+                back_btn = gr.Button(
+                    "Back",
+                    variant="secondary",
+                    scale=1,
+                )
 
         with gr.Column(visible=False) as expired_panel:
             gr.Markdown("## Session Expired")
@@ -242,6 +341,7 @@ def build_ui(
                     choices=["en", "zh"],
                     value="en",
                     label="Language",
+                    allow_custom_value=True,
                     interactive=False,
                 )
                 locked_key_box = gr.Textbox(
@@ -287,6 +387,7 @@ def build_ui(
             lang_dd,
             locked_key_box,
             init_panel,
+            lang_panel,
             main_ui,
             expired_panel,
             chatbot,
@@ -297,16 +398,24 @@ def build_ui(
             expiry_countdown_box,
         ]
 
-        pick_en_btn.click(
-            fn=initialize_session,
-            inputs=[en_state, user_key_box],
+        continue_btn.click(
+            fn=continue_with_key,
+            inputs=[user_key_box],
             outputs=init_outputs,
             queue=False,
         )
-        pick_zh_btn.click(
-            fn=initialize_session,
-            inputs=[zh_state, user_key_box],
+
+        start_lang_btn.click(
+            fn=initialize_new_user_session,
+            inputs=[lang_select_dd, user_key_box],
             outputs=init_outputs,
+            queue=False,
+        )
+
+        back_btn.click(
+            fn=back_to_key_entry,
+            inputs=None,
+            outputs=[init_panel, lang_panel, init_error_box],
             queue=False,
         )
 
@@ -315,6 +424,7 @@ def build_ui(
             inputs=[locked_key_box, session_id_state],
             outputs=[
                 init_panel,
+                lang_panel,
                 main_ui,
                 expired_panel,
                 init_error_box,

@@ -213,3 +213,28 @@ def get_or_load_key_history(user_key: str) -> list[dict]:
     if loaded:
         SESSION_HISTORIES[(key, "disk_history")].extend(loaded)
     return loaded
+
+
+def get_last_history_language(user_key: str, default: str = "en") -> str:
+    key = normalize_user_key(user_key)
+    if not key:
+        return default
+    safe_key = safe_log_filename_key(key)
+    log_path = SESSION_LOG_DIR / f"{safe_key}.jsonl"
+    if not log_path.exists():
+        return default
+    last_lang: Optional[str] = None
+    with log_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            raw = line.strip()
+            if not raw:
+                continue
+            try:
+                item = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(item, dict) and (item.get("user_text") or item.get("bot_text")):
+                lang = str(item.get("language") or "").strip().lower()
+                if lang in ("en", "zh"):
+                    last_lang = lang
+    return last_lang or default
