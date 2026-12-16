@@ -39,6 +39,9 @@ LOG_ROOT = Path(__file__).resolve().parent / "logs"
 SESSION_LOG_DIR = LOG_ROOT / "sessions"
 ALL_TURNS_LOG_PATH = LOG_ROOT / "all_turns.jsonl"
 
+CSS_PATH = Path(__file__).resolve().parent / "assets" / "app.css"
+CUSTOM_CSS = CSS_PATH.read_text(encoding="utf-8")
+
 VALID_USER_KEYS = ("admin", "user")
 DEFAULT_USER_KEY = "user"
 MAX_CONCURRENT_SESSIONS = 3
@@ -47,88 +50,6 @@ MAX_CONCURRENT_SESSIONS = 3
 SESSION_HISTORIES: dict[tuple[str, str], list[dict]] = defaultdict(list)
 ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
 ACTIVE_HANDLERS_LOCK = asyncio.Lock()
-
-CUSTOM_CSS = """
-#voice-stream {
-    overflow: hidden !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-    height: auto !important;
-    min-height: 350px !important;
-    max-height: 350px !important;
-    padding: 8px 12px 12px 12px !important;
-    position: relative !important;
-    z-index: 2 !important;
-    margin-bottom: 8px !important;
-}
-
-#voice-stream .audio-container,
-#voice-stream .full-screen {
-    position: relative !important;
-    inset: auto !important;
-    width: 100% !important;
-    height: auto !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    overflow: hidden !important;
-}
-
-#voice-stream .gradio-webrtc-waveContainer,
-#voice-stream .wave-container {
-    width: 100% !important;
-    height: 250px !important;
-    min-height: 250px !important;
-    max-height: 250px !important;
-    overflow: hidden !important;
-    position: relative !important;
-}
-
-#voice-stream .wave-svg {
-    width: 100% !important;
-    height: 300px !important;
-    min-height: 300px !important;
-    max-height: 300px !important;
-    overflow: visible !important;
-    position: relative !important;
-    top: 0 !important;
-    margin-top: 0px !important;
-    transform: none !important;
-}
-
-#voice-stream .button-wrap {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    justify-content: center !important;
-    align-items: center !important;
-    gap: 8px !important;
-    width: fit-content !important;
-    max-width: 100% !important;
-    margin: 8px auto 4px auto !important;
-    transform: none !important;
-    position: relative !important;
-    z-index: 3 !important;
-}
-
-#voice-stream .button-wrap > button {
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    flex: 0 0 auto !important;
-    margin: 0 !important;
-}
-
-#chat-history-box textarea {
-    height: 150px !important;
-    min-height: 150px !important;
-    max-height: 150px !important;
-    overflow-y: auto !important;
-    resize: none !important;
-    position: relative !important;
-    z-index: 1 !important;
-}
-"""
 
 
 def _normalize_user_key(raw_key: Optional[str]) -> str:
@@ -374,7 +295,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                             self._utterance_end_ts = None
                                         pcm_arr = np.frombuffer(clean, dtype=np.int16)
                                         await self._out_queue.put((24000, _to_24k_1xN_float32(pcm_arr)))
-                            print(f"[AUDIO_PARTS] lang={self._language} count={audio_parts}", flush=True)
 
                         if getattr(server_content, "turn_complete", False):
                             if self._utterance_end_ts is not None:
