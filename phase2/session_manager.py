@@ -10,6 +10,7 @@ from prompt import TAT_STAGES
 
 LOG_ROOT = Path(__file__).resolve().parent / "logs"
 SESSION_LOG_DIR = LOG_ROOT / "sessions"
+QUESTIONNAIRE_LOG_DIR = LOG_ROOT / "questionnaires"
 ALL_TURNS_LOG_PATH = LOG_ROOT / "all_turns.jsonl"
 
 KEY_LEASE_TTL_SEC = 60.0
@@ -18,6 +19,9 @@ MAX_SILENCE_NUDGES = 3
 
 # Keyed by (normalized_user_key, session_id)
 SESSION_HISTORIES: dict[tuple[str, str], list[dict]] = defaultdict(list)
+
+# Keyed by normalized_user_key -> dict(language, answers, completed, updated_at)
+QUESTIONNAIRE_STATES: dict[str, dict] = {}
 
 # Keyed by normalized_user_key -> {"session_id": str, "last_seen": float}
 ACTIVE_KEY_LEASES: dict[str, dict] = {}
@@ -41,6 +45,27 @@ def prune_expired_leases(now: Optional[float] = None) -> None:
     ]
     for k in expired:
         ACTIVE_KEY_LEASES.pop(k, None)
+
+
+def start_conversation_lease(user_key: str, session_id: str, now: Optional[float] = None) -> None:
+    key = normalize_user_key(user_key)
+    sid = (session_id or "").strip()
+    if not key or not sid:
+        return
+    ts = now if now is not None else time.monotonic()
+    prune_expired_leases(ts)
+    ACTIVE_KEY_LEASES[key] = {"session_id": sid, "last_seen": ts}
+
+
+def clear_conversation_lease(user_key: Optional[str], session_id: Optional[str] = None) -> None:
+    key = normalize_user_key(user_key)
+    if not key:
+        return
+    clean_sid = (session_id or "").strip()
+    current = ACTIVE_KEY_LEASES.get(key)
+    if isinstance(current, dict) and (not clean_sid or current.get("session_id") == clean_sid):
+        ACTIVE_KEY_LEASES.pop(key, None)
+    set_bot_playing_state(key, False)
 
 
 def touch_key_lease(user_key: Optional[str], session_id: Optional[str] = None) -> None:
@@ -119,6 +144,83 @@ def safe_log_filename_key(raw_key: Optional[str]) -> str:
     cleaned = normalize_user_key(raw_key)
     safe = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in cleaned)
     return safe or "unknown"
+
+
+def _questionnaire_file_path(user_key: str) -> Path:
+    safe_key = safe_log_filename_key(user_key)
+    return QUESTIONNAIRE_LOG_DIR / f"{safe_key}.json"
+
+
+def _normalize_rating(val) -> Optional[int]:
+    if val is None or val == "":
+        return None
+    if isinstance(val, int) and 1 <= val <= 5:
+        return val
+    text = str(val).strip()
+    if text and text[0].isdigit():
+        num = int(text[0])
+        if 1 <= num <= 5:
+            return num
+    return None
+
+
+def load_questionnaire_state(user_key: str) -> Optional[dict]:
+    key = normalize_user_key(user_key)
+    if not key:
+        return None
+    if key in QUESTIONNAIRE_STATES:
+        return QUESTIONNAIRE_STATES[key]
+
+    path = _questionnaire_file_path(key)
+    if not path.exists():
+        return None
+
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+    if not isinstance(raw, dict):
+        return None
+
+    answers = raw.get("answers")
+    if not isinstance(answers, list):
+        answers = []
+    state = {
+        "key": key,
+        "language": "zh" if str(raw.get("language") or "").strip().lower().startswith("zh") else "en",
+        "answers": [_normalize_rating(a) for a in answers],
+        "completed": bool(raw.get("completed", False)),
+        "updated_at": str(raw.get("updated_at") or ""),
+    }
+    QUESTIONNAIRE_STATES[key] = state
+    return state
+
+
+def save_questionnaire_state(
+    user_key: str,
+    language: str,
+    answers: list,
+    completed: bool,
+) -> dict:
+    key = normalize_user_key(user_key)
+    norm_lang = "zh" if str(language or "").strip().lower().startswith("zh") else "en"
+    clean_answers = [_normalize_rating(a) for a in answers]
+    state = {
+        "key": key,
+        "language": norm_lang,
+        "answers": clean_answers,
+        "completed": bool(completed),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    QUESTIONNAIRE_STATES[key] = state
+
+    QUESTIONNAIRE_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _questionnaire_file_path(key).write_text(
+        json.dumps(state, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return state
 
 
 def format_messages(key: str, history: list[dict]) -> list[dict]:
@@ -213,28 +315,3 @@ def get_or_load_key_history(user_key: str) -> list[dict]:
     if loaded:
         SESSION_HISTORIES[(key, "disk_history")].extend(loaded)
     return loaded
-
-
-def get_last_history_language(user_key: str, default: str = "en") -> str:
-    key = normalize_user_key(user_key)
-    if not key:
-        return default
-    safe_key = safe_log_filename_key(key)
-    log_path = SESSION_LOG_DIR / f"{safe_key}.jsonl"
-    if not log_path.exists():
-        return default
-    last_lang: Optional[str] = None
-    with log_path.open("r", encoding="utf-8") as f:
-        for line in f:
-            raw = line.strip()
-            if not raw:
-                continue
-            try:
-                item = json.loads(raw)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(item, dict) and (item.get("user_text") or item.get("bot_text")):
-                lang = str(item.get("language") or "").strip().lower()
-                if lang in ("en", "zh"):
-                    last_lang = lang
-    return last_lang or default
