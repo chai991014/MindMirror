@@ -4,29 +4,35 @@ import gradio as gr
 def build_admin_panel():
     with gr.Column(visible=False) as admin_panel:
         with gr.Row():
-            gr.Markdown("## Admin Console")
-            admin_exit_btn = gr.Button(
-                "Back to Start Screen",
-                variant="secondary",
-            )
-        gr.Markdown(
-            "Add participant keys to `user_db`, inspect language selections, "
-            "questionnaires, and conversation history, or reset a key."
-        )
+            with gr.Column(scale=3):
+                gr.Markdown("## Admin Console")
+                gr.Markdown(
+                    "Add participant keys to `user_db`, inspect language selections, "
+                    "questionnaires, and conversation history, or reset a key."
+                )
+            with gr.Column(scale=1):
+                admin_refresh_btn = gr.Button(
+                    "Refresh",
+                    variant="secondary",
+                )
+                admin_exit_btn = gr.Button(
+                    "Back to Start Screen",
+                    variant="secondary",
+                )
 
         with gr.Row(equal_height=True):
-            admin_add_key_box = gr.Textbox(
-                label="New User Key",
-                placeholder="key",
-                lines=1,
-                interactive=True,
-                scale=3,
-            )
-            admin_add_key_btn = gr.Button(
-                "Add User",
-                variant="primary",
-                scale=1,
-            )
+            with gr.Column(scale=3):
+                admin_add_key_box = gr.Textbox(
+                    label="New User Key",
+                    placeholder="key",
+                    lines=1,
+                    interactive=True,
+                )
+            with gr.Column(scale=1):
+                admin_add_key_btn = gr.Button(
+                    "Add User",
+                    variant="primary",
+                )
 
         admin_users_table = gr.Dataframe(
             headers=["Key", "Language", "Questionnaire", "History Turns"],
@@ -37,13 +43,13 @@ def build_admin_panel():
         )
 
         with gr.Row(equal_height=True):
-            admin_target_key_dd = gr.Dropdown(
-                choices=[],
-                value=None,
-                label="Select Key to Inspect or Reset",
-                scale=3,
-                interactive=True,
-            )
+            with gr.Column(scale=3):
+                admin_target_key_dd = gr.Dropdown(
+                    choices=[],
+                    value=None,
+                    label="Select Key to Inspect or Reset",
+                    interactive=True,
+                )
             with gr.Column(scale=1):
                 admin_reset_key_btn = gr.Button(
                     "Reset Key",
@@ -69,6 +75,7 @@ def build_admin_panel():
         "admin_add_key_btn": admin_add_key_btn,
         "admin_users_table": admin_users_table,
         "admin_target_key_dd": admin_target_key_dd,
+        "admin_refresh_btn": admin_refresh_btn,
         "admin_reset_key_btn": admin_reset_key_btn,
         "admin_delete_key_btn": admin_delete_key_btn,
         "admin_status_md": admin_status_md,

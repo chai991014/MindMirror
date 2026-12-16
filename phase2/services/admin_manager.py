@@ -244,6 +244,21 @@ def admin_load_key_details(target_key: Optional[str]) -> tuple[str, str]:
     )
 
 
+def admin_refresh_console(current_target_key: Optional[str]):
+    preferred = normalize_user_key(current_target_key) or None
+    rows, dd_upd = admin_refresh_updates(preferred_key=preferred)
+    selected_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
+    q_md, hist_md = admin_load_key_details(selected_key)
+    status_msg = "Refreshed registered keys, questionnaires, and conversation history."
+    return (
+        rows,
+        dd_upd,
+        status_msg,
+        q_md,
+        hist_md,
+    )
+
+
 def admin_add_user_key(new_raw_key: Optional[str], current_target_key: Optional[str]):
     ok, key, msg = register_user_key(new_raw_key)
     preferred = key if ok else normalize_user_key(current_target_key) or None

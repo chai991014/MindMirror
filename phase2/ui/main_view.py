@@ -9,6 +9,7 @@ from services.admin_manager import (
     admin_add_user_key,
     admin_delete_user,
     admin_load_key_details,
+    admin_refresh_console,
     admin_refresh_updates,
     admin_reset_key,
     is_user_key_registered,
@@ -342,6 +343,19 @@ def build_ui(
             fn=admin_load_key_details,
             inputs=[admin["admin_target_key_dd"]],
             outputs=[admin["admin_q_md"], admin["admin_hist_md"]],
+            queue=False,
+        )
+
+        admin["admin_refresh_btn"].click(
+            fn=admin_refresh_console,
+            inputs=[admin["admin_target_key_dd"]],
+            outputs=[
+                admin["admin_users_table"],
+                admin["admin_target_key_dd"],
+                admin["admin_status_md"],
+                admin["admin_q_md"],
+                admin["admin_hist_md"],
+            ],
             queue=False,
         )
 
