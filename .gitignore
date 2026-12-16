@@ -217,6 +217,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Dataset
+# Dataset and UserDB
 dataset/dataset_raw
 dataset/dataset_local/audios
+phase2/user_db

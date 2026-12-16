@@ -15,7 +15,7 @@ load_dotenv(REPO_ROOT / ".env")
 
 DEFAULT_LIVE_MODEL = os.environ.get(
     "GEMINI_LIVE_MODEL",
-    "gemini-3.1-flash-live-preview",
+    "gemini-4-live",
 )
 DEFAULT_SYSTEM_INSTRUCTION = build_initial_session_instruction(TAT_STAGES[0], "en")
 
