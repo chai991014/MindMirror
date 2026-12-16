@@ -179,6 +179,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._rx_frame_count = 0
         self._pcm_send_buf = bytearray()
         self._in_speech = False
+        self._speech_start_ts: Optional[float] = None
         self._last_speech_ts = 0.0
         self._utterance_end_ts: Optional[float] = None
         self._flushed_this_pause = False
@@ -236,20 +237,29 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
             await self._close_session_locked()
 
+            if not self.latest_args:
+                try:
+                    await asyncio.wait_for(self.wait_for_args(), timeout=3.0)
+                except asyncio.TimeoutError:
+                    pass
+
             args = list(self.latest_args or [])
             print(f"[LIVE_STREAM] inst={self._instance_id} latest_args={args!r}", flush=True)
 
             self._stage = TAT_STAGES[0]
             self._client_session_id = self._instance_id
 
-            # FastRTC passes ['__webrtc_value__', webrtc_id, lang_dd, locked_key_box]
+            # FastRTC passes ['__webrtc_value__', webrtc_id, lang_dd, locked_key_box, session_id]
             if len(args) >= 4 and args[0] == "__webrtc_value__":
                 self._language = str(args[2] or "en")
                 self._session_key = _normalize_user_key(str(args[3] or DEFAULT_USER_KEY))
+                if len(args) >= 5 and args[4]:
+                    self._client_session_id = str(args[4]).strip()
             elif len(args) >= 3:
-                # [webrtc_placeholder, lang_dd, locked_key_box]
                 self._language = str(args[1] or "en")
                 self._session_key = _normalize_user_key(str(args[2] or DEFAULT_USER_KEY))
+                if len(args) >= 4 and args[3]:
+                    self._client_session_id = str(args[3]).strip()
             elif len(args) == 2:
                 self._language = str(args[1] or "en")
             elif len(args) == 1:
@@ -278,11 +288,12 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             if not self._did_initial_greeting and not prior_turns:
                 self._did_initial_greeting = True
                 self._awaiting_initial_greeting = True
+                self._suppress_bot_audio = False
                 greeting_prompt = (
                     "Start the session now by greeting the participant warmly in one short, natural sentence "
                     "and asking an easy opening question to begin."
                     if self._language == "en"
-                    else "现在开始对话：用一句简短自然的问候语向对方打招呼，并提出一个轻松的开场问题。"
+                    else "请用中文语音回答并开始对话：用一句简短自然的中文问候语向对方打招呼，并提出一个轻松的开场问题。"
                 )
                 await self._session.send_client_content(
                     turns=types.Content(
@@ -332,9 +343,11 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
                         model_turn = getattr(server_content, "model_turn", None)
                         if model_turn and getattr(model_turn, "parts", None):
+                            audio_parts = 0
                             for part in model_turn.parts:
                                 inline_data = getattr(part, "inline_data", None)
                                 if inline_data and getattr(inline_data, "data", None):
+                                    audio_parts += 1
                                     if self._suppress_bot_audio:
                                         continue
                                     clean = _sanitize_pcm16_bytes(inline_data.data)
@@ -345,8 +358,13 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                             self._utterance_end_ts = None
                                         pcm_arr = np.frombuffer(clean, dtype=np.int16)
                                         await self._out_queue.put((24000, _to_24k_1xN_float32(pcm_arr)))
+                            print(f"[AUDIO_PARTS] lang={self._language} count={audio_parts}", flush=True)
 
                         if getattr(server_content, "turn_complete", False):
+                            if self._utterance_end_ts is not None:
+                                total_turn_lag = time.monotonic() - self._utterance_end_ts
+                                print(f"[TIMING] turn_complete lag_after_pause={total_turn_lag:.2f}s", flush=True)
+                                self._utterance_end_ts = None
                             self._suppress_bot_audio = False
                             u_text = "".join(self._user_buf).strip()
                             b_text = "".join(self._bot_buf).strip()
@@ -358,13 +376,17 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 flush=True,
                             )
                             if u_text or b_text:
-                                SESSION_HISTORIES[self._session_key].append(
-                                    {
-                                        "stage": self._stage,
-                                        "session_id": self._client_session_id,
-                                        "user_text": u_text,
-                                        "bot_text": b_text,
-                                    }
+                                entry = {
+                                    "stage": self._stage,
+                                    "session_id": self._client_session_id,
+                                    "user_text": u_text,
+                                    "bot_text": b_text,
+                                }
+                                # Append under (self._session_key, self._client_session_id)
+                                SESSION_HISTORIES[(self._session_key, self._client_session_id)].append(entry)
+                                print(
+                                    f"[HISTORY_APPEND] key={self._session_key} sid={self._client_session_id} count={len(SESSION_HISTORIES[(self._session_key, self._client_session_id)])}",
+                                    flush=True,
                                 )
                                 _append_jsonl(
                                     self._session_key,
@@ -416,17 +438,23 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         if not pcm_16k:
             return
 
+        if frame_rms <= 1e-6 and not self._in_speech:
+            return
+
         self._rx_frame_count += 1
         if self._rx_frame_count % 50 == 1:
             print(f"[MIC_RX] key={self._session_key} frames={self._rx_frame_count} sr={src_sr} rms={frame_rms:.4f}", flush=True)
 
         now = time.monotonic()
-        onset_thresh = 0.11
-        quiet_thresh = 0.075
+        onset_thresh = 0.045
+        quiet_thresh = 0.025
+        silence_sec = 0.75
+        max_speech_sec = 10.0
 
         if frame_rms >= onset_thresh:
             if not self._in_speech:
                 self._in_speech = True
+                self._speech_start_ts = now
                 self._utterance_end_ts = None
                 self._flushed_this_pause = False
                 self._suppress_bot_audio = False
@@ -440,22 +468,33 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._pcm_send_buf.extend(pcm_16k)
         elif self._in_speech:
             self._pcm_send_buf.extend(pcm_16k)
-            if frame_rms <= quiet_thresh and (now - self._last_speech_ts) >= 1.1:
+            exceeded_max = (
+                    self._speech_start_ts is not None
+                    and (now - self._speech_start_ts) >= max_speech_sec
+            )
+            quiet_long_enough = (
+                    frame_rms <= quiet_thresh
+                    and (now - self._last_speech_ts) >= silence_sec
+            )
+            if quiet_long_enough or exceeded_max:
                 self._in_speech = False
+                self._speech_start_ts = None
                 if self._utterance_end_ts is None:
                     self._utterance_end_ts = now
-                    print(f"[TIMING] speech_ended at={now:.3f} rms={frame_rms:.4f}", flush=True)
+                    reason = "max_duration" if exceeded_max else "silence"
+                    print(f"[TIMING] speech_ended ({reason}) at={now:.3f} rms={frame_rms:.4f}", flush=True)
                 if not self._flushed_this_pause:
                     self._flushed_this_pause = True
-                    flush_bytes = bytes(self._pcm_send_buf) + (b"\x00" * 6400)
+                    flush_bytes = bytes(self._pcm_send_buf)
                     self._pcm_send_buf.clear()
-                    try:
-                        await self._session.send_realtime_input(
-                            audio=types.Blob(data=flush_bytes, mime_type="audio/pcm;rate=16000")
-                        )
-                    except ConnectionClosed as exc:
-                        print(f"[LIVE_STREAM] flush closed: {exc}", flush=True)
-                        self._session = None
+                    if flush_bytes:
+                        try:
+                            await self._session.send_realtime_input(
+                                audio=types.Blob(data=flush_bytes, mime_type="audio/pcm;rate=16000")
+                            )
+                        except ConnectionClosed as exc:
+                            print(f"[LIVE_STREAM] flush closed: {exc}", flush=True)
+                            self._session = None
                     return
 
         if len(self._pcm_send_buf) >= 3200:
@@ -488,15 +527,26 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         await self._out_queue.put(None)
 
 
-def sync_transcript(last_count: int, locked_key: Optional[str], current_messages: Optional[list[dict]]):
+def sync_transcript(
+    last_count: Optional[int],
+    locked_key: Optional[str],
+    session_id: Optional[str],
+    current_messages: Optional[list[dict]],
+):
+    prev_count = last_count if isinstance(last_count, int) else 0
+    raw_sid = session_id() if callable(session_id) else session_id
+    sid = str(raw_sid or "").strip()
+    if not sid:
+        return gr.skip(), prev_count, gr.skip()
+
     key = _normalize_user_key(locked_key)
-    history = SESSION_HISTORIES.get(key, [])
+    history = SESSION_HISTORIES.get((key, sid), [])
     ui_empty = not current_messages
-    if len(history) == last_count and not ui_empty:
-        return gr.skip(), last_count, gr.skip()
+    if len(history) == prev_count and not ui_empty:
+        return gr.skip(), prev_count, gr.skip()
 
     messages = _format_messages(key, history)
-    return messages, len(history), f"User '{key}' · Completed turns: {len(history)}"
+    return messages, len(history), f"User '{key}' · Session {sid} · Completed turns: {len(history)}"
 
 
 def _new_session_id() -> str:
@@ -506,7 +556,8 @@ def _new_session_id() -> str:
 def _initialize_session(choice: str, raw_user_key: str):
     selected_lang = "zh" if choice == "zh" else "en"
     selected_key = _normalize_user_key(raw_user_key)
-    history = SESSION_HISTORIES.get(selected_key, [])
+    sid = _new_session_id()
+    history = SESSION_HISTORIES.get((selected_key, sid), [])
     messages = _format_messages(selected_key, history)
 
     return (
@@ -516,7 +567,8 @@ def _initialize_session(choice: str, raw_user_key: str):
         gr.update(visible=True),
         messages,
         len(history),
-        f"Initialized as '{selected_key}' ({selected_lang}) · Prior turns: {len(history)}. Click Record to start.",
+        sid,
+        f"Initialized as '{selected_key}' ({selected_lang}) · Session {sid} · Prior turns: {len(history)}.",
     )
 
 
@@ -527,7 +579,7 @@ def build_ui() -> gr.Blocks:
         gr.Markdown("### MindMirror Continuous Live Voice Dialogue")
 
         rendered_count_state = gr.State(0)
-        session_id_state = gr.State(_new_session_id)
+        session_id_state = gr.State(_new_session_id())
         en_state = gr.State("en")
         zh_state = gr.State("zh")
 
@@ -587,46 +639,41 @@ def build_ui() -> gr.Blocks:
                 elem_id="chat-history",
             )
 
+        init_outputs = [
+            lang_dd,
+            locked_key_box,
+            init_panel,
+            main_ui,
+            chatbot,
+            rendered_count_state,
+            session_id_state,
+            status_box,
+        ]
+
         pick_en_btn.click(
             fn=_initialize_session,
             inputs=[en_state, user_key_box],
-            outputs=[
-                lang_dd,
-                locked_key_box,
-                init_panel,
-                main_ui,
-                chatbot,
-                rendered_count_state,
-                status_box,
-            ],
+            outputs=init_outputs,
             queue=False,
         )
         pick_zh_btn.click(
             fn=_initialize_session,
             inputs=[zh_state, user_key_box],
-            outputs=[
-                lang_dd,
-                locked_key_box,
-                init_panel,
-                main_ui,
-                chatbot,
-                rendered_count_state,
-                status_box,
-            ],
+            outputs=init_outputs,
             queue=False,
         )
 
         timer = gr.Timer(2.0)
         timer.tick(
             fn=sync_transcript,
-            inputs=[rendered_count_state, locked_key_box, chatbot],
+            inputs=[rendered_count_state, locked_key_box, session_id_state, chatbot],
             outputs=[chatbot, rendered_count_state, status_box],
             queue=False,
         )
 
         webrtc.stream(
             fn=handler,
-            inputs=[webrtc, lang_dd, locked_key_box],
+            inputs=[webrtc, lang_dd, locked_key_box, session_id_state],
             outputs=[webrtc],
             concurrency_limit=MAX_CONCURRENT_SESSIONS,
             send_input_on="change",
