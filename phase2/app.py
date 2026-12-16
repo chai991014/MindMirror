@@ -43,8 +43,8 @@ VALID_USER_KEYS = ("admin", "user")
 DEFAULT_USER_KEY = "user"
 MAX_CONCURRENT_SESSIONS = 3
 
-# Keyed by normalized user_key ("admin" or "user")
-SESSION_HISTORIES: dict[str, list[dict]] = defaultdict(list)
+# Keyed by (normalized_user_key, session_id)
+SESSION_HISTORIES: dict[tuple[str, str], list[dict]] = defaultdict(list)
 ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
 ACTIVE_HANDLERS_LOCK = asyncio.Lock()
 
@@ -53,64 +53,80 @@ CUSTOM_CSS = """
     overflow: hidden !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    min-height: 205px !important;
-    max-height: 265px !important;
     height: auto !important;
-    padding: 8px 12px 14px 12px !important;
-    position: relative;
-    z-index: 5;
-    margin-bottom: 8px;
+    min-height: 350px !important;
+    max-height: 350px !important;
+    padding: 8px 12px 12px 12px !important;
+    position: relative !important;
+    z-index: 2 !important;
+    margin-bottom: 8px !important;
 }
 
-#voice-stream .audio-container {
+#voice-stream .audio-container,
+#voice-stream .full-screen {
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: auto !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    justify-content: flex-start !important;
-    width: 100% !important;
     overflow: hidden !important;
 }
 
 #voice-stream .gradio-webrtc-waveContainer,
 #voice-stream .wave-container {
     width: 100% !important;
-    height: 150px !important;
-    min-height: 150px !important;
-    max-height: 150px !important;
+    height: 250px !important;
+    min-height: 250px !important;
+    max-height: 250px !important;
     overflow: hidden !important;
-    position: relative;
+    position: relative !important;
 }
 
 #voice-stream .wave-svg {
     width: 100% !important;
-    height: 150px !important;
+    height: 300px !important;
+    min-height: 300px !important;
+    max-height: 300px !important;
     overflow: visible !important;
-    transform: translateY(-28px) !important;
-    position: relative;
+    position: relative !important;
+    top: 0 !important;
+    margin-top: 0px !important;
+    transform: none !important;
 }
 
 #voice-stream .button-wrap {
     display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
     justify-content: center !important;
     align-items: center !important;
-    width: auto !important;
+    gap: 8px !important;
+    width: fit-content !important;
     max-width: 100% !important;
-    margin: 36px auto 4px auto !important;
+    margin: 8px auto 4px auto !important;
     transform: none !important;
     position: relative !important;
-    z-index: 10;
+    z-index: 3 !important;
 }
 
 #voice-stream .button-wrap > button {
     width: auto !important;
-    max-width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
     flex: 0 0 auto !important;
-    margin: 0 auto !important;
+    margin: 0 !important;
 }
 
-#chat-history {
-    position: relative;
-    z-index: 1;
+#chat-history-box textarea {
+    height: 150px !important;
+    min-height: 150px !important;
+    max-height: 150px !important;
+    overflow-y: auto !important;
+    resize: none !important;
+    position: relative !important;
+    z-index: 1 !important;
 }
 """
 
@@ -271,7 +287,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             await self._register_active_handler()
 
             base_instruction = build_initial_session_instruction(self._stage, self._language)
-            prior_turns = SESSION_HISTORIES.get(self._session_key, [])
+            prior_turns = SESSION_HISTORIES.get((self._session_key, self._client_session_id), [])
             instruction = build_turn_instruction(
                 base_instruction=base_instruction,
                 history_turns=prior_turns,
@@ -382,7 +398,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                     "user_text": u_text,
                                     "bot_text": b_text,
                                 }
-                                # Append under (self._session_key, self._client_session_id)
                                 SESSION_HISTORIES[(self._session_key, self._client_session_id)].append(entry)
                                 print(
                                     f"[HISTORY_APPEND] key={self._session_key} sid={self._client_session_id} count={len(SESSION_HISTORIES[(self._session_key, self._client_session_id)])}",
@@ -469,12 +484,12 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         elif self._in_speech:
             self._pcm_send_buf.extend(pcm_16k)
             exceeded_max = (
-                    self._speech_start_ts is not None
-                    and (now - self._speech_start_ts) >= max_speech_sec
+                self._speech_start_ts is not None
+                and (now - self._speech_start_ts) >= max_speech_sec
             )
             quiet_long_enough = (
-                    frame_rms <= quiet_thresh
-                    and (now - self._last_speech_ts) >= silence_sec
+                frame_rms <= quiet_thresh
+                and (now - self._last_speech_ts) >= silence_sec
             )
             if quiet_long_enough or exceeded_max:
                 self._in_speech = False
