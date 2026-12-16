@@ -20,7 +20,8 @@ from utils import setup_logger
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dataset")
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = os.path.join(ROOT_DIR, "dataset")
 LOCAL_DIR = os.path.join(BASE_DIR, "dataset_local")
 MASTER_CSV = os.path.join(LOCAL_DIR, "dataset_master.csv")
 FEATURE_DIR = os.path.join(LOCAL_DIR, "features")

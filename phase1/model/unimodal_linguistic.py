@@ -3,7 +3,7 @@ import pickle
 import numpy as np
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
-from utils import (
+from phase1.utils import (
     DEFAULT_FEATURE_DIR,
     DEFAULT_OUTPUT_DIR,
     OCEAN_COLS,
@@ -14,27 +14,23 @@ from utils import (
 )
 
 try:
-    import xgboost as xgb
-    HAS_XGB = True
+    import lightgbm as lgb
+    HAS_LGBM = True
 except ImportError:
-    HAS_XGB = False
+    HAS_LGBM = False
 
 # ==============================================================================
 # HARDCODED CONFIGURATION
 # ==============================================================================
 FEATURE_DIR = DEFAULT_FEATURE_DIR
 OUTPUT_DIR = os.path.join(DEFAULT_OUTPUT_DIR, "phase1_outputs")
-SCALE_ACOUSTIC = True  # Fit StandardScaler strictly on train split via load_phase1_data
-NORMALIZE_LEXICAL = False
 SEED = 42
 
-# XGBoost settings
-XGB_N_ESTIMATORS = 500
-XGB_LEARNING_RATE = 0.03
-XGB_MAX_DEPTH = 6
-XGB_SUBSAMPLE = 0.8
-XGB_COLSAMPLE_BYTREE = 0.8
-XGB_EARLY_STOPPING_ROUNDS = 30
+# LightGBM settings
+LGBM_N_ESTIMATORS = 500
+LGBM_LEARNING_RATE = 0.03
+LGBM_NUM_LEAVES = 31
+LGBM_EARLY_STOPPING_ROUNDS = 30
 
 
 def fit_predict_trait(
@@ -45,27 +41,25 @@ def fit_predict_trait(
     X_test: np.ndarray,
     seed: int,
 ):
-    if not HAS_XGB:
-        raise ImportError("xgboost is required for the early concatenation feature tree baseline. Please install xgboost.")
+    if not HAS_LGBM:
+        raise ImportError("lightgbm is required for the unimodal linguistic baseline. Please install lightgbm.")
 
-    model = xgb.XGBRegressor(
-        objective="reg:squarederror",
-        eval_metric="rmse",
-        n_estimators=XGB_N_ESTIMATORS,
-        learning_rate=XGB_LEARNING_RATE,
-        max_depth=XGB_MAX_DEPTH,
-        subsample=XGB_SUBSAMPLE,
-        colsample_bytree=XGB_COLSAMPLE_BYTREE,
-        early_stopping_rounds=XGB_EARLY_STOPPING_ROUNDS,
+    model = lgb.LGBMRegressor(
+        objective="regression",
+        metric="rmse",
+        n_estimators=LGBM_N_ESTIMATORS,
+        learning_rate=LGBM_LEARNING_RATE,
+        num_leaves=LGBM_NUM_LEAVES,
+        subsample_for_bin=50000,
         random_state=seed,
         n_jobs=-1,
-        tree_method="hist",
+        verbose=-1,
     )
     model.fit(
         X_train,
         y_train,
         eval_set=[(X_val, y_val)],
-        verbose=False,
+        callbacks=[lgb.early_stopping(stopping_rounds=LGBM_EARLY_STOPPING_ROUNDS, verbose=False)],
     )
 
     val_pred = np.clip(model.predict(X_val), 0.0, 1.0).astype(np.float32)
@@ -76,29 +70,29 @@ def fit_predict_trait(
 def run():
     set_seed(SEED)
     log_dir = os.path.join(OUTPUT_DIR, "logs")
-    setup_logger(log_dir, "Early_Concat_Feature_Tree_xgb")
+    setup_logger(log_dir, "Unimodal_Linguistic_lgbm")
 
     print("=" * 65)
-    print(" TRAINING EARLY CONCATENATION FEATURE TREE BASELINE (XGBOOST) ")
+    print(" TRAINING UNIMODAL LINGUISTIC BASELINE (LIGHTGBM) ")
     print("=" * 65)
 
     data = load_phase1_data(
         feature_dir=FEATURE_DIR,
         output_dir=OUTPUT_DIR,
-        scale_acoustic=SCALE_ACOUSTIC,
-        normalize_lexical=NORMALIZE_LEXICAL,
+        scale_acoustic=False,
+        normalize_lexical=False,
     )
     splits = data["splits"]
 
-    X_train = np.concatenate([splits["train"]["u_A"], splits["train"]["u_L"]], axis=1).astype(np.float32)
+    X_train = splits["train"]["u_L"]
     y_train = splits["train"]["y"]
-    X_val = np.concatenate([splits["val"]["u_A"], splits["val"]["u_L"]], axis=1).astype(np.float32)
+    X_val = splits["val"]["u_L"]
     y_val = splits["val"]["y"]
-    X_test = np.concatenate([splits["test"]["u_A"], splits["test"]["u_L"]], axis=1).astype(np.float32)
+    X_test = splits["test"]["u_L"]
     y_test = splits["test"]["y"]
 
-    print(f"[✓] Concatenated shapes -> train: {X_train.shape}, val: {X_val.shape}, test: {X_test.shape}")
-    print(f"[✓] OCEAN targets       -> {OCEAN_COLS} (shape: {y_train.shape[1]})")
+    print(f"[✓] Lexical shapes -> train: {X_train.shape}, val: {X_val.shape}, test: {X_test.shape}")
+    print(f"[✓] OCEAN targets  -> {OCEAN_COLS} (shape: {y_train.shape[1]})")
 
     val_preds = np.zeros_like(y_val, dtype=np.float32)
     test_preds = np.zeros_like(y_test, dtype=np.float32)
@@ -129,17 +123,15 @@ def run():
 
     ckpt_dir = os.path.join(OUTPUT_DIR, "checkpoints")
     os.makedirs(ckpt_dir, exist_ok=True)
-    model_tag = "early_concat_xgb"
+    model_tag = "unimodal_linguistic_lgbm"
     ckpt_path = os.path.join(ckpt_dir, f"{model_tag}.pkl")
     with open(ckpt_path, "wb") as f:
         pickle.dump(models_by_trait, f)
 
     meta = {
         "model_name": model_tag,
-        "fusion_type": "early_concatenation_tabular_tree",
-        "regressor": "xgboost",
-        "input_dim": int(X_train.shape[1]),
-        "scale_acoustic": SCALE_ACOUSTIC,
+        "modality": "linguistic_u_L",
+        "regressor": "lgbm",
         "seed": SEED,
         "ocean_cols": OCEAN_COLS,
         "overall_val_mse": overall_val_mse,

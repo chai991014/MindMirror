@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from utils import (
+from phase1.utils import (
     DEFAULT_FEATURE_DIR,
     DEFAULT_OUTPUT_DIR,
     OCEAN_COLS,

@@ -3,7 +3,7 @@ import pickle
 import numpy as np
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
-from utils import (
+from phase1.utils import (
     DEFAULT_FEATURE_DIR,
     DEFAULT_OUTPUT_DIR,
     OCEAN_COLS,
