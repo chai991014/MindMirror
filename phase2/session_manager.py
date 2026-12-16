@@ -1,6 +1,7 @@
 from collections import defaultdict
 from datetime import datetime, timezone
 import json
+import shutil
 from pathlib import Path
 import time
 from typing import Optional
@@ -403,12 +404,83 @@ def reset_user_key_data(user_key: str) -> None:
         SESSION_HISTORIES.pop(k_pair, None)
     QUESTIONNAIRE_STATES.pop(key, None)
 
+    q_path = _questionnaire_file_path(key)
+    if q_path.exists():
+        q_path.unlink(missing_ok=True)
+
+    turns_path = _turns_file_path(key)
+    if turns_path.exists():
+        turns_path.unlink(missing_ok=True)
+
+    user_dir = _user_dir(key)
+    user_dir.mkdir(parents=True, exist_ok=True)
+    meta_path = _user_meta_file_path(key)
+    if not meta_path.exists():
+        meta = {
+            "key": key,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _user_meta_file_path(user_key: str) -> Path:
+    return _user_dir(user_key) / "user.json"
+
+
+def is_user_key_registered(raw_key: Optional[str]) -> bool:
+    key = normalize_user_key(raw_key)
+    if not key or key == "admin":
+        return False
+    if key in QUESTIONNAIRE_STATES or key in ACTIVE_KEY_LEASES:
+        return True
+    if any(k == key for (k, _sid) in SESSION_HISTORIES.keys()):
+        return True
+    return _user_dir(key).is_dir()
+
+
+def register_user_key(raw_key: Optional[str]) -> tuple[bool, str, str]:
+    """Registers a new participant key in user_db. Returns (ok, normalized_key, message)."""
+    key = normalize_user_key(raw_key)
+    if not key:
+        return False, "", "Error: Please enter a valid user key."
+    if key == "admin":
+        return False, key, "Error: 'admin' is reserved and cannot be added as a participant key."
+    if is_user_key_registered(key):
+        return False, key, f"Error: Key '{key}' already exists in user_db."
+
+    user_dir = _user_dir(key)
+    user_dir.mkdir(parents=True, exist_ok=True)
+    meta = {
+        "key": key,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _user_meta_file_path(key).write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return True, key, f"Added user key '{key}' to user_db."
+
+
+def delete_user_key(user_key: Optional[str]) -> tuple[bool, str, str]:
+    """Permanently removes a participant key and all of its data from user_db."""
+    key = normalize_user_key(user_key)
+    if not key:
+        return False, "", "Error: Please select a participant key to delete."
+    if key == "admin":
+        return False, key, "Error: 'admin' cannot be deleted."
+    if not is_user_key_registered(key):
+        return False, key, f"Error: Key '{key}' is not registered in user_db."
+
+    ACTIVE_KEY_LEASES.pop(key, None)
+    set_bot_playing_state(key, False)
+
+    matching_hist_keys = [k_pair for k_pair in SESSION_HISTORIES.keys() if k_pair[0] == key]
+    for k_pair in matching_hist_keys:
+        SESSION_HISTORIES.pop(k_pair, None)
+    QUESTIONNAIRE_STATES.pop(key, None)
+
     user_dir = _user_dir(key)
     if user_dir.exists():
-        for child in user_dir.iterdir():
-            if child.is_file():
-                child.unlink(missing_ok=True)
-        try:
-            user_dir.rmdir()
-        except OSError:
-            pass
+        shutil.rmtree(user_dir, ignore_errors=True)
+
+    return True, key, f"Deleted user key **`{key}`** and removed its folder from `user_db`."

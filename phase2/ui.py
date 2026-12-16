@@ -9,21 +9,25 @@ from session_manager import (
     ACTIVE_KEY_LEASES,
     KEY_LEASE_TTL_SEC,
     clear_conversation_lease,
+    delete_user_key,
     format_messages,
     get_key_language,
     get_or_load_key_history,
     is_bot_audio_playing,
     is_lease_valid,
+    is_user_key_registered,
     list_all_user_keys,
     load_questionnaire_state,
     new_session_id,
     normalize_user_key,
     prune_expired_leases,
+    register_user_key,
     remaining_lease_sec,
     reset_user_key_data,
     save_questionnaire_state,
     start_conversation_lease,
 )
+
 from stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
 
 RATING_CHOICES_EN: list[str] = [
@@ -197,6 +201,23 @@ def admin_load_key_details(target_key: Optional[str]) -> tuple[str, str]:
     )
 
 
+def admin_add_user_key(new_raw_key: Optional[str], current_target_key: Optional[str]):
+    ok, key, msg = register_user_key(new_raw_key)
+    preferred = key if ok else normalize_user_key(current_target_key) or None
+    rows, dd_upd = _admin_refresh_updates(preferred_key=preferred)
+    selected_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
+    q_md, hist_md = admin_load_key_details(selected_key)
+    next_box_val = "" if ok else (new_raw_key or "")
+    return (
+        rows,
+        dd_upd,
+        msg,
+        q_md,
+        hist_md,
+        next_box_val,
+    )
+
+
 def admin_reset_key(target_key: Optional[str]):
     key = normalize_user_key(target_key)
     if not key:
@@ -210,13 +231,38 @@ def admin_reset_key(target_key: Optional[str]):
         )
 
     reset_user_key_data(key)
+    rows, dd_upd = _admin_refresh_updates(preferred_key=key)
+    next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
+    q_md, hist_md = admin_load_key_details(next_key)
+    return (
+        rows,
+        dd_upd,
+        f"Questionnaire, conversation history, and active lease for key **`{key}`** have been reset.",
+        q_md,
+        hist_md,
+    )
+
+
+def admin_delete_user(target_key: Optional[str]):
+    key = normalize_user_key(target_key)
+    if not key:
+        rows, dd_upd = _admin_refresh_updates()
+        return (
+            rows,
+            dd_upd,
+            "Select a participant key to delete.",
+            "No key selected.",
+            "No key selected.",
+        )
+
+    _ok, _norm_key, msg = delete_user_key(key)
     rows, dd_upd = _admin_refresh_updates()
     next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
     q_md, hist_md = admin_load_key_details(next_key)
     return (
         rows,
         dd_upd,
-        f"All data (questionnaire, conversation history, and active lease) for key **`{key}`** has been reset.",
+        msg,
         q_md,
         hist_md,
     )
@@ -407,6 +453,24 @@ def continue_with_key(raw_user_key: str):
             hist_md,
         )
 
+    if not is_user_key_registered(selected_key):
+        err_msg = f"Error: Key '{selected_key}' is not registered in user_db."
+        return (
+            gr.skip(),
+            gr.skip(),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.update(value=err_msg, visible=True),
+            *no_conv_skip,
+            *no_q_skip,
+            *no_admin_skip,
+        )
+
     now = time.monotonic()
     prune_expired_leases(now)
     existing = ACTIVE_KEY_LEASES.get(selected_key)
@@ -503,8 +567,8 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
     selected_key = normalize_user_key(raw_user_key)
     no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
 
-    if not selected_key or selected_key == "admin":
-        err_msg = "Error: Please enter a valid participant key code before selecting a language."
+    if not selected_key or selected_key == "admin" or not is_user_key_registered(selected_key):
+        err_msg = "Error: Please enter a registered participant key code before selecting a language."
         return (
             gr.skip(),
             gr.skip(),
@@ -541,8 +605,8 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
 
 def save_questionnaire_progress(raw_user_key: str, lang_val: str, *answers):
     selected_key = normalize_user_key(raw_user_key)
-    if not selected_key or selected_key == "admin":
-        return "Error: Missing participant key."
+    if not selected_key or selected_key == "admin" or not is_user_key_registered(selected_key):
+        return "Error: Missing or unregistered participant key."
     ratings = _pad_ratings(list(answers))
     save_questionnaire_state(selected_key, lang_val, ratings, completed=False)
     note = "已自动保存当前选择。" if str(lang_val).startswith("zh") else "Selection saved automatically."
@@ -553,8 +617,8 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
     selected_key = normalize_user_key(raw_user_key)
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
 
-    if not selected_key or selected_key == "admin":
-        err_msg = "Error: Missing participant key."
+    if not selected_key or selected_key == "admin" or not is_user_key_registered(selected_key):
+        err_msg = "Error: Missing or unregistered participant key."
         return (
             gr.skip(),
             gr.skip(),
@@ -684,11 +748,30 @@ def build_ui(
             )
 
         with gr.Column(visible=False) as admin_panel:
-            gr.Markdown("## Admin Console")
+            with gr.Row():
+                gr.Markdown("## Admin Console")
+                admin_exit_btn = gr.Button(
+                    "Back to Start Screen",
+                    variant="secondary",
+                )
             gr.Markdown(
-                "View all participant keys, language selections, questionnaires, "
-                "and conversation history, or reset a key."
+                "Add participant keys to `user_db`, inspect language selections, "
+                "questionnaires, and conversation history, or reset a key."
             )
+
+            with gr.Row(equal_height=True):
+                admin_add_key_box = gr.Textbox(
+                    label="New User Key",
+                    placeholder="key",
+                    lines=1,
+                    interactive=True,
+                    scale=3,
+                )
+                admin_add_key_btn = gr.Button(
+                    "Add User",
+                    variant="primary",
+                    scale=1,
+                )
 
             admin_users_table = gr.Dataframe(
                 headers=["Key", "Language", "Questionnaire", "History Turns"],
@@ -698,23 +781,22 @@ def build_ui(
                 label="Registered Keys",
             )
 
-            with gr.Row():
+            with gr.Row(equal_height=True):
                 admin_target_key_dd = gr.Dropdown(
                     choices=[],
                     value=None,
                     label="Select Key to Inspect or Reset",
-                    scale=4,
+                    scale=3,
                     interactive=True,
                 )
-                with gr.Column():
-                    admin_exit_btn = gr.Button(
-                        "Back to Start Screen",
-                        variant="secondary"
-                    )
+                with gr.Column(scale=1):
                     admin_reset_key_btn = gr.Button(
                         "Reset Key",
+                        variant="secondary",
+                    )
+                    admin_delete_key_btn = gr.Button(
+                        "Delete User",
                         variant="stop",
-                        scale=1
                     )
 
             admin_status_md = gr.Markdown("")
@@ -753,7 +835,7 @@ def build_ui(
         with gr.Column(visible=False) as questionnaire_panel:
             gr.Markdown(
                 "## Pre-Session Questionnaire\n"
-                "Select a rating from **1** to **5** for each statement below. "
+                "Select a rating from **1** to **5** for each statement below."
             )
 
             q_status_md = gr.Markdown("")
@@ -828,6 +910,20 @@ def build_ui(
                 elem_id="chat-history",
             )
 
+        admin_add_key_btn.click(
+            fn=admin_add_user_key,
+            inputs=[admin_add_key_box, admin_target_key_dd],
+            outputs=[
+                admin_users_table,
+                admin_target_key_dd,
+                admin_status_md,
+                admin_q_md,
+                admin_hist_md,
+                admin_add_key_box,
+            ],
+            queue=False,
+        )
+
         admin_target_key_dd.change(
             fn=admin_load_key_details,
             inputs=[admin_target_key_dd],
@@ -837,6 +933,19 @@ def build_ui(
 
         admin_reset_key_btn.click(
             fn=admin_reset_key,
+            inputs=[admin_target_key_dd],
+            outputs=[
+                admin_users_table,
+                admin_target_key_dd,
+                admin_status_md,
+                admin_q_md,
+                admin_hist_md,
+            ],
+            queue=False,
+        )
+
+        admin_delete_key_btn.click(
+            fn=admin_delete_user,
             inputs=[admin_target_key_dd],
             outputs=[
                 admin_users_table,
