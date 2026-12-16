@@ -144,11 +144,6 @@ def _remaining_lease_sec(user_key: Optional[str], session_id: Optional[str]) -> 
     last_seen = float(current.get("last_seen", now))
     elapsed = now - last_seen
     raw_rem = KEY_LEASE_TTL_SEC - elapsed
-    print(
-        f"[LEASE_MATH] key={key} sid={sid} elapsed={elapsed:.2f}s raw_rem={raw_rem:.2f}s "
-        f"bot_playing={playing}",
-        flush=True,
-    )
     return max(0, int(raw_rem))
 
 
@@ -331,7 +326,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                     pass
 
             args = list(self.latest_args or [])
-            print(f"[LIVE_STREAM] inst={self._instance_id} latest_args={args!r}", flush=True)
 
             self._stage = TAT_STAGES[0]
             self._client_session_id = self._instance_id
@@ -410,8 +404,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
                         in_tx = getattr(server_content, "input_transcription", None)
                         if in_tx and getattr(in_tx, "text", None):
-                            if not self._user_buf:
-                                print(f"[TIMING] first_in_tx key={self._session_key} text={in_tx.text!r}", flush=True)
                             self._user_buf.append(in_tx.text)
 
                         out_tx = getattr(server_content, "output_transcription", None)
@@ -419,7 +411,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                             self._bot_buf.append(out_tx.text)
 
                         if getattr(server_content, "interrupted", False):
-                            print("[LIVE_EVENT] interrupted -> suppressing & draining bot audio", flush=True)
                             self._suppress_bot_audio = True
                             self._bot_turn_active = False
                             self._bot_audio_playing_until = 0.0
@@ -443,8 +434,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                     clean = _sanitize_pcm16_bytes(inline_data.data)
                                     if clean:
                                         if self._utterance_end_ts is not None:
-                                            lag = time.monotonic() - self._utterance_end_ts
-                                            print(f"[TIMING] first_bot_audio lag_after_pause={lag:.2f}s", flush=True)
                                             self._utterance_end_ts = None
                                         self._bot_turn_active = True
                                         pcm_arr = np.frombuffer(clean, dtype=np.int16)
@@ -458,8 +447,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
                         if getattr(server_content, "turn_complete", False):
                             if self._utterance_end_ts is not None:
-                                total_turn_lag = time.monotonic() - self._utterance_end_ts
-                                print(f"[TIMING] turn_complete lag_after_pause={total_turn_lag:.2f}s", flush=True)
                                 self._utterance_end_ts = None
                             self._bot_turn_active = False
                             self._suppress_bot_audio = False
@@ -484,10 +471,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                     "bot_text": b_text,
                                 }
                                 SESSION_HISTORIES[(self._session_key, self._client_session_id)].append(entry)
-                                print(
-                                    f"[HISTORY_APPEND] key={self._session_key} sid={self._client_session_id} count={len(SESSION_HISTORIES[(self._session_key, self._client_session_id)])}",
-                                    flush=True,
-                                )
                                 _append_jsonl(
                                     self._session_key,
                                     {
@@ -577,11 +560,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         attempt=attempt,
                         max_attempts=MAX_SILENCE_NUDGES,
                     )
-                    print(
-                        f"[NUDGE_DEBUG] firing attempt={attempt}/{MAX_SILENCE_NUDGES} "
-                        f"silent_for={silent_for:.1f}s last_seen_reset=True key={self._session_key} sid={self._client_session_id}",
-                        flush=True,
-                    )
                     try:
                         await self._session.send_client_content(
                             turns=types.Content(
@@ -629,8 +607,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             return
 
         self._rx_frame_count += 1
-        if self._rx_frame_count % 50 == 1:
-            print(f"[MIC_RX] key={self._session_key} frames={self._rx_frame_count} sr={src_sr} rms={frame_rms:.4f}", flush=True)
 
         now = time.monotonic()
         self._recent_rms.append((now, frame_rms))
@@ -687,23 +663,10 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
         if user_actively_speaking:
             if (not still_playing) and 0 < self._silence_nudges_sent < MAX_SILENCE_NUDGES:
-                print(
-                    f"[NUDGE_DEBUG] reset nudges (was {self._silence_nudges_sent}) "
-                    f"key={self._session_key} sid={self._client_session_id}",
-                    flush=True,
-                )
                 self._silence_nudges_sent = 0
             self._pending_nudge_attempt = None
             self._last_activity_ts = now
             _touch_key_lease(self._session_key, self._client_session_id)
-            if self._rx_frame_count % 25 == 0 or not self._in_speech:
-                rem_after_touch = _remaining_lease_sec(self._session_key, self._client_session_id)
-                print(
-                    f"[VAD_SPEAK] key={self._session_key} sid={self._client_session_id} "
-                    f"rms={frame_rms:.4f} span={recent_span:.4f} flips={sign_flips} "
-                    f"band={self._noise_band} lease_refreshed_rem={rem_after_touch}s",
-                    flush=True,
-                )
             if not self._in_speech:
                 self._in_speech = True
                 self._speech_start_ts = now
@@ -715,10 +678,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         self._out_queue.get_nowait()
                     except asyncio.QueueEmpty:
                         break
-                print(
-                    f"[TIMING] speech_started at={now:.3f} rms={frame_rms:.4f} band={self._noise_band}",
-                    flush=True,
-                )
             self._last_speech_ts = now
             self._pcm_send_buf.extend(pcm_16k)
         elif self._in_speech:
@@ -733,11 +692,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 self._speech_start_ts = None
                 if self._utterance_end_ts is None:
                     self._utterance_end_ts = now
-                    reason = "max_duration" if exceeded_max else "noise_settled"
-                    print(
-                        f"[TIMING] speech_ended ({reason}) at={now:.3f} rms={frame_rms:.4f}",
-                        flush=True,
-                    )
                 if not self._flushed_this_pause:
                     self._flushed_this_pause = True
                     flush_bytes = bytes(self._pcm_send_buf)
@@ -810,7 +764,6 @@ def sync_transcript(
     raw_sid = session_id() if callable(session_id) else session_id
     sid = str(raw_sid or "").strip()
     if not sid:
-        print("[EXPIRY_SYNC] skipped: empty session_id", flush=True)
         return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
 
     key = _normalize_user_key(locked_key)
@@ -819,11 +772,6 @@ def sync_transcript(
         return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
     rem = _remaining_lease_sec(key, sid)
     valid = _is_lease_valid(key, sid)
-    print(
-        f"[EXPIRY_SYNC] key={key} sid={sid} lease_sid={lease_info.get('session_id') if lease_info else None} "
-        f"rem={rem}s valid={valid}",
-        flush=True,
-    )
     if rem <= 0 or not valid:
         current_lease = ACTIVE_KEY_LEASES.get(key)
         taken_over = isinstance(current_lease, dict) and current_lease.get("session_id") not in (None, sid)
@@ -835,7 +783,7 @@ def sync_transcript(
             else f"Session `{sid}` for key **`{key}`** expired due to inactivity."
         )
         print(
-            f"[EXPIRY_TRIGGER] key={key} sid={sid} taken_over={taken_over} -> showing expired_panel",
+            f"[EXPIRY_TRIGGER] key={key} sid={sid} taken_over={taken_over}",
             flush=True,
         )
         return (
