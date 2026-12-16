@@ -47,7 +47,6 @@ ALL_TURNS_LOG_PATH = LOG_ROOT / "all_turns.jsonl"
 CSS_PATH = Path(__file__).resolve().parent / "assets" / "app.css"
 CUSTOM_CSS = CSS_PATH.read_text(encoding="utf-8")
 
-DEFAULT_USER_KEY = "user"
 MAX_CONCURRENT_SESSIONS = 3
 
 # Keyed by (normalized_user_key, session_id)
@@ -66,8 +65,7 @@ BOT_PLAYING_KEYS: set[str] = set()
 
 
 def _normalize_user_key(raw_key: Optional[str]) -> str:
-    cleaned = (raw_key or "").strip().lower()
-    return cleaned or DEFAULT_USER_KEY
+    return (raw_key or "").strip().lower()
 
 def _prune_expired_leases(now: Optional[float] = None) -> None:
     ts = now if now is not None else time.monotonic()
@@ -148,9 +146,9 @@ def _remaining_lease_sec(user_key: Optional[str], session_id: Optional[str]) -> 
 
 
 def _safe_log_filename_key(raw_key: Optional[str]) -> str:
-    cleaned = (raw_key or DEFAULT_USER_KEY).strip().lower()
+    cleaned = _normalize_user_key(raw_key)
     safe = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in cleaned)
-    return safe or DEFAULT_USER_KEY
+    return safe or "unknown"
 
 
 def _format_messages(key: str, history: list[dict]) -> list[dict]:
@@ -214,6 +212,8 @@ def _load_history_from_disk(user_key: str) -> list[dict]:
 
 def _get_or_load_key_history(user_key: str) -> list[dict]:
     key = _normalize_user_key(user_key)
+    if not key:
+        return []
     existing = [
         turn
         for (k, _sid), turns in SESSION_HISTORIES.items()
@@ -240,7 +240,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._recv_task: Optional[asyncio.Task] = None
         self._conn_lock = asyncio.Lock()
         self._closed = False
-        self._session_key = DEFAULT_USER_KEY
+        self._session_key = ""
         self._client_session_id = self._instance_id
         self._stage = TAT_STAGES[0]
         self._language = "en"
@@ -333,12 +333,12 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             # FastRTC passes ['__webrtc_value__', webrtc_id, lang_dd, locked_key_box, session_id]
             if len(args) >= 4 and args[0] == "__webrtc_value__":
                 self._language = str(args[2] or "en")
-                self._session_key = _normalize_user_key(str(args[3] or DEFAULT_USER_KEY))
+                self._session_key = _normalize_user_key(str(args[3] or ""))
                 if len(args) >= 5 and args[4]:
                     self._client_session_id = str(args[4]).strip()
             elif len(args) >= 3:
                 self._language = str(args[1] or "en")
-                self._session_key = _normalize_user_key(str(args[2] or DEFAULT_USER_KEY))
+                self._session_key = _normalize_user_key(str(args[2] or ""))
                 if len(args) >= 4 and args[3]:
                     self._client_session_id = str(args[3]).strip()
             elif len(args) == 2:
@@ -825,12 +825,8 @@ def _initialize_session(choice: str, raw_user_key: str):
     selected_lang = "zh" if choice == "zh" else "en"
     selected_key = _normalize_user_key(raw_user_key)
 
-    now = time.monotonic()
-    _prune_expired_leases(now)
-    existing = ACTIVE_KEY_LEASES.get(selected_key)
-    if existing:
-        existing_sid = existing.get("session_id", "active")
-        err_msg = f"Error: Key '{selected_key}' is already in use on another device (Session {existing_sid})."
+    if not selected_key:
+        err_msg = "Error: Please enter a key code before starting a session."
         return (
             gr.skip(),
             gr.skip(),
@@ -841,7 +837,27 @@ def _initialize_session(choice: str, raw_user_key: str):
             gr.skip(),
             gr.skip(),
             err_msg,
+            gr.update(value=err_msg, visible=True),
+            gr.skip(),
+        )
+
+    now = time.monotonic()
+    _prune_expired_leases(now)
+    existing = ACTIVE_KEY_LEASES.get(selected_key)
+    if existing:
+        existing_sid = existing.get("session_id", "active")
+        err_msg = f"Error: Key '{selected_key}' is currently active on another device (Session {existing_sid})."
+        return (
+            gr.skip(),
+            gr.skip(),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
             err_msg,
+            gr.update(value=err_msg, visible=True),
             gr.skip(),
         )
 
@@ -860,7 +876,7 @@ def _initialize_session(choice: str, raw_user_key: str):
         0,
         sid,
         f"Initialized as '{selected_key}' ({selected_lang}) · Session {sid} · Prior turns: {len(history)}.",
-        "",
+        gr.update(value="", visible=False),
         f"{int(KEY_LEASE_TTL_SEC)}s",
     )
 
@@ -869,36 +885,52 @@ def build_ui() -> gr.Blocks:
     handler = LiveGeminiStreamHandler()
 
     with gr.Blocks(title="MindMirror", css=CUSTOM_CSS) as demo:
-        gr.Markdown("### MindMirror")
+        gr.Markdown("# MindMirror")
+        gr.Markdown("---")
 
         rendered_count_state = gr.State(0)
         session_id_state = gr.State(_new_session_id())
         en_state = gr.State("en")
         zh_state = gr.State("zh")
 
-        with gr.Group(visible=True) as init_panel:
-            gr.Markdown("#### Initialize Session")
-            gr.Markdown("Enter your key code and choose language")
+        with gr.Column(visible=True) as init_panel:
+            gr.Markdown(
+                "## Welcome to MindMirror\n"
+                "Enter your participant key code and select your preferred spoken language to begin."
+            )
 
             user_key_box = gr.Textbox(
-                label="Key",
-                placeholder="Enter key code",
+                label="Participant Key",
+                placeholder="key",
+                lines=1,
                 interactive=True,
             )
 
-            with gr.Row():
-                pick_en_btn = gr.Button("Start with English (en)", variant="primary")
-                pick_zh_btn = gr.Button("Start with 中文 (zh)", variant="secondary")
+            gr.Markdown("---")
+
+            gr.Markdown("**Select Spoken Language**")
+            with gr.Row(equal_height=True):
+                pick_en_btn = gr.Button(
+                    "Start in English (EN)",
+                    variant="primary",
+                    scale=1,
+                )
+                pick_zh_btn = gr.Button(
+                    "开始中文对话 (ZH)",
+                    variant="secondary",
+                    scale=1,
+                )
 
             init_error_box = gr.Textbox(
                 label="Session Notice",
                 value="",
+                lines=1,
                 interactive=False,
-                visible=True,
+                visible=False,
             )
 
-        with gr.Group(visible=False) as expired_panel:
-            gr.Markdown("#### Session Expired")
+        with gr.Column(visible=False) as expired_panel:
+            gr.Markdown("## Session Expired")
             expired_msg_box = gr.Markdown("Your session expired due to inactivity or was taken over on another device.")
             rejoin_btn = gr.Button("Return to Start Screen", variant="primary")
 
@@ -912,12 +944,19 @@ def build_ui() -> gr.Blocks:
                 )
                 locked_key_box = gr.Textbox(
                     label="Key",
-                    value=DEFAULT_USER_KEY,
+                    value="",
                     interactive=False,
                 )
                 expiry_countdown_box = gr.Textbox(
                     label="Session Expiry Countdown",
                     value="--",
+                    interactive=False,
+                )
+
+            with gr.Row(visible=True):
+                status_box = gr.Textbox(
+                    label="Status",
+                    value="Waiting for initialization...",
                     interactive=False,
                 )
 
@@ -932,12 +971,6 @@ def build_ui() -> gr.Blocks:
                     "waiting": "Connecting...",
                 },
                 rtc_configuration={"iceServers": [{"urls": "stun:stun.l.google.com:19302"}]},
-            )
-
-            status_box = gr.Textbox(
-                label="Status",
-                value="Waiting for initialization...",
-                interactive=False,
             )
 
             chatbot = gr.Chatbot(
@@ -977,6 +1010,17 @@ def build_ui() -> gr.Blocks:
 
         def _return_to_start(locked_key: Optional[str], sid: Optional[str]):
             key = _normalize_user_key(locked_key)
+            if not key:
+                return (
+                    gr.skip(),
+                    gr.skip(),
+                    gr.skip(),
+                    gr.skip(),
+                    gr.skip(),
+                    gr.skip(),
+                    gr.skip(),
+                    gr.skip(),
+                )
             clean_sid = str(sid or "").strip()
             current = ACTIVE_KEY_LEASES.get(key)
             if isinstance(current, dict) and (not clean_sid or current.get("session_id") == clean_sid):
@@ -986,6 +1030,7 @@ def build_ui() -> gr.Blocks:
                 gr.update(visible=True),
                 gr.update(visible=False),
                 gr.update(visible=False),
+                gr.update(value="", visible=False),
                 "",
                 "",
                 0,
@@ -1000,6 +1045,7 @@ def build_ui() -> gr.Blocks:
                 main_ui,
                 expired_panel,
                 init_error_box,
+                user_key_box,
                 session_id_state,
                 rendered_count_state,
                 expiry_countdown_box,
