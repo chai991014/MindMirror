@@ -1,8 +1,22 @@
 import os
 from pathlib import Path
+import sys
 
-from core.dialogue_engine import LiveAudioEngine
-from ui.main_view import build_ui
+BASE_DIR = Path(__file__).resolve().parent
+REPO_ROOT = BASE_DIR.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+os.environ.setdefault("MPLBACKEND", "Agg")
+
+from phase2.core.dialogue_engine import LiveAudioEngine
+from phase2.ui.main_view import build_ui
+
+try:
+    import matplotlib
+    matplotlib.use("Agg", force=True)
+except Exception:
+    pass
 
 BASE_DIR = Path(__file__).resolve().parent
 CSS_PATH = BASE_DIR / "assets" / "app.css"

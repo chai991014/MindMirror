@@ -5,11 +5,17 @@ from pathlib import Path
 import time
 from typing import Optional
 import uuid
+import shutil
+import wave
 
 from phase2.core.prompt import TAT_STAGES
 
 USER_DB_ROOT = Path(__file__).resolve().parent.parent / "user_db"
 USERS_DB_DIR = USER_DB_ROOT / "users"
+
+SAVE_TURN_AUDIO = True
+MIN_AUDIO_SEC = 0.5
+MAX_AUDIO_SEC = 30.0
 
 KEY_LEASE_TTL_SEC = 60.0
 SILENCE_NUDGE_SEC = 15.0
@@ -166,12 +172,25 @@ def append_turn_log(
     language: str,
     user_text: str,
     bot_text: str,
+    turn_id: Optional[str] = None,
+    turn_type: str = "user_turn",
+    audio_path: Optional[str] = None,
+    audio_duration_sec: Optional[float] = None,
+    audio_quality_flag: Optional[str] = None,
+    scored: bool = False,
 ) -> dict:
+    resolved_turn_id = turn_id or next_turn_id(session_key)
     entry = {
+        "turn_id": resolved_turn_id,
+        "turn_type": turn_type,
         "stage": stage,
         "session_id": session_id,
         "user_text": user_text,
         "bot_text": bot_text,
+        "audio_path": audio_path,
+        "audio_duration_sec": audio_duration_sec,
+        "audio_quality_flag": audio_quality_flag,
+        "scored": scored,
     }
     norm_key = normalize_user_key(session_key)
     SESSION_HISTORIES[(norm_key, session_id)].append(entry)
@@ -182,10 +201,16 @@ def append_turn_log(
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "session_key": session_key,
         "session_id": session_id,
+        "turn_id": resolved_turn_id,
+        "turn_type": turn_type,
         "stage": stage,
         "language": language,
         "user_text": user_text,
         "bot_text": bot_text,
+        "audio_path": audio_path,
+        "audio_duration_sec": audio_duration_sec,
+        "audio_quality_flag": audio_quality_flag,
+        "scored": scored,
     }
     line = json.dumps(record, ensure_ascii=False) + "\n"
     with turns_file_path(session_key).open("a", encoding="utf-8") as f:
@@ -256,3 +281,50 @@ def clear_user_session_state(user_key: str, delete_turns_file: bool = True) -> N
         path = turns_file_path(key)
         if path.exists():
             path.unlink(missing_ok=True)
+        audio_dir = user_audio_dir(key)
+        if audio_dir.exists():
+            shutil.rmtree(audio_dir, ignore_errors=True)
+
+
+def user_audio_dir(user_key: str) -> Path:
+    return user_dir(user_key) / "audio"
+
+
+def next_turn_id(user_key: str) -> str:
+    log_path = turns_file_path(user_key)
+    count = 0
+    if log_path.exists():
+        with log_path.open("r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    count += 1
+    return f"turn_{count + 1:03d}"
+
+
+def save_turn_audio_wav(
+    user_key: str,
+    turn_id: str,
+    pcm16_bytes: bytes,
+    sample_rate: int = 16000,
+) -> tuple[Optional[str], float, str]:
+    duration_sec = round(len(pcm16_bytes) / float(sample_rate * 2), 3) if pcm16_bytes else 0.0
+
+    if not SAVE_TURN_AUDIO or not pcm16_bytes:
+        return None, duration_sec, "empty" if not pcm16_bytes else "saving_disabled"
+
+    if duration_sec < MIN_AUDIO_SEC:
+        return None, duration_sec, "too_short"
+
+    quality_flag = "unusually_long" if duration_sec > MAX_AUDIO_SEC else "ok"
+
+    audio_dir = user_audio_dir(user_key)
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    wav_path = audio_dir / f"{turn_id}.wav"
+
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)  # PCM16 = 2 bytes per sample
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm16_bytes)
+
+    return f"audio/{turn_id}.wav", duration_sec, quality_flag
