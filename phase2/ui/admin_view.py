@@ -3,12 +3,20 @@ import gradio as gr
 
 def build_admin_panel():
     with gr.Column(visible=False) as admin_panel:
-        with gr.Row():
+        gr.Markdown("## Admin Console")
+        gr.Markdown(
+            "Add participant keys to `user_db`, inspect language selections, "
+            "questionnaires, and conversation history, or reset a key."
+        )
+
+        with gr.Row(equal_height=True):
             with gr.Column(scale=3):
-                gr.Markdown("## Admin Console")
-                gr.Markdown(
-                    "Add participant keys to `user_db`, inspect language selections, "
-                    "questionnaires, and conversation history, or reset a key."
+                admin_status_md = gr.Textbox(
+                    label="Status",
+                    value="Ready.",
+                    lines=1,
+                    max_lines=2,
+                    interactive=False,
                 )
             with gr.Column(scale=1):
                 admin_refresh_btn = gr.Button(
@@ -35,11 +43,11 @@ def build_admin_panel():
                 )
 
         admin_users_table = gr.Dataframe(
-            headers=["Key", "Language", "BFI-44 Progress", "O", "C", "E", "A", "N", "History Turns"],
+            headers=["User Key", "Language", "BFI-44 Progress", "O", "C", "E", "A", "N", "History Turns"],
             datatype="str",
             value=[],
             interactive=False,
-            label="Registered Keys",
+            label="User List",
         )
 
         with gr.Row(equal_height=True):
@@ -47,20 +55,18 @@ def build_admin_panel():
                 admin_target_key_dd = gr.Dropdown(
                     choices=[],
                     value=None,
-                    label="Select Key to Inspect or Reset",
+                    label="Select User to Inspect or Reset",
                     interactive=True,
                 )
             with gr.Column(scale=1):
                 admin_reset_key_btn = gr.Button(
-                    "Reset Key",
+                    "Reset User",
                     variant="secondary",
                 )
                 admin_delete_key_btn = gr.Button(
                     "Delete User",
                     variant="stop",
                 )
-
-        admin_status_md = gr.Markdown("")
 
         with gr.Tabs():
             with gr.Tab("Profile"):

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import time
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,7 @@ from phase2.services.session_manager import (
     USERS_DB_DIR,
     clear_user_session_state,
     get_or_load_key_history,
+    is_user_online,
     normalize_user_key,
     turns_file_path,
     user_dir,
@@ -184,6 +186,7 @@ def delete_user_key(user_key: Optional[str]) -> tuple[bool, str, str]:
 
 def build_admin_user_rows() -> list[list[str]]:
     rows: list[list[str]] = []
+    now_ts = time.monotonic()
     for k in list_all_user_keys():
         q_state = load_questionnaire_state(k)
         lang = get_key_language(k, default="en")
@@ -194,8 +197,9 @@ def build_admin_user_rows() -> list[list[str]]:
         )
         turns_count = len(get_or_load_key_history(k))
         ocean = get_ocean_display_map(q_state)
+        dot = "🟢" if is_user_online(k, now=now_ts) else "⚪"
         rows.append([
-            k,
+            f"{dot} {k}",
             lang,
             q_status,
             ocean["O"],

@@ -64,6 +64,15 @@ def prune_expired_leases(now: Optional[float] = None) -> None:
         ACTIVE_KEY_LEASES.pop(k, None)
 
 
+def is_user_online(user_key: str, now: Optional[float] = None) -> bool:
+    key = normalize_user_key(user_key)
+    if not key:
+        return False
+    ts = now if now is not None else time.monotonic()
+    prune_expired_leases(ts)
+    return key in ACTIVE_KEY_LEASES
+
+
 def start_conversation_lease(user_key: str, session_id: str, now: Optional[float] = None) -> None:
     key = normalize_user_key(user_key)
     sid = (session_id or "").strip()
