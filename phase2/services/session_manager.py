@@ -12,18 +12,16 @@ from phase2.core.audio_utils import (
     DEFAULT_TAIL_TRIM_RATIO,
     save_turn_audio_wav as _save_turn_audio_wav,
 )
+from phase2.core.config import (
+    KEY_LEASE_TTL_SEC,
+    MAX_AUDIO_SEC,
+    MIN_AUDIO_SEC,
+    SAVE_TURN_AUDIO,
+)
 from phase2.core.prompt import TAT_STAGES
 
 USER_DB_ROOT = Path(__file__).resolve().parent.parent / "user_db"
 USERS_DB_DIR = USER_DB_ROOT / "users"
-
-SAVE_TURN_AUDIO = True
-MIN_AUDIO_SEC = 0.5
-MAX_AUDIO_SEC = 30.0
-
-KEY_LEASE_TTL_SEC = 60.0
-SILENCE_NUDGE_SEC = 10.0
-MAX_SILENCE_NUDGES = 3
 
 # Keyed by (normalized_user_key, session_id)
 SESSION_HISTORIES: dict[tuple[str, str], list[dict]] = defaultdict(list)

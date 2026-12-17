@@ -4,11 +4,13 @@ import wave
 
 import numpy as np
 
-MIN_AUDIO_SEC = 0.5
-MAX_AUDIO_SEC = 30.0
-DEFAULT_SPEECH_HOLD_SEC = 2.5
-DEFAULT_MIN_TRIM_HOLD_RATIO = 1.2
-DEFAULT_TAIL_TRIM_RATIO = 0.8
+from phase2.core.config import (
+    DEFAULT_MIN_TRIM_HOLD_RATIO,
+    DEFAULT_SPEECH_HOLD_SEC,
+    DEFAULT_TAIL_TRIM_RATIO,
+    MAX_AUDIO_SEC,
+    MIN_AUDIO_SEC,
+)
 
 
 def normalize_mono_float32(samples: np.ndarray) -> np.ndarray:

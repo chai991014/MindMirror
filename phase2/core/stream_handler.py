@@ -14,6 +14,11 @@ from phase2.core.audio_utils import (
     normalize_mono_float32,
     sanitize_pcm16_bytes,
 )
+from phase2.core.config import (
+    MAX_CONCURRENT_SESSIONS,
+    MAX_SILENCE_NUDGES,
+    SILENCE_NUDGE_SEC,
+)
 from phase2.core.dialogue_engine import (
     LiveAudioEngine,
     build_turn_instruction,
@@ -28,8 +33,6 @@ from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     BOT_PLAYING_KEYS,
     BOT_PLAYING_UNTIL,
-    MAX_SILENCE_NUDGES,
-    SILENCE_NUDGE_SEC,
     append_turn_log,
     get_or_load_key_history,
     is_bot_audio_playing,
@@ -51,7 +54,6 @@ def _safe_webrtc_preprocess(self, payload):
 
 WebRTC.preprocess = _safe_webrtc_preprocess
 
-MAX_CONCURRENT_SESSIONS = 3
 ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
 ACTIVE_HANDLERS_LOCK = asyncio.Lock()
 
