@@ -7,6 +7,8 @@ from fastrtc import WebRTC
 from core.dialogue_engine import LiveAudioEngine
 from core.stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
 from services.admin_manager import (
+    get_admin_key,
+    is_admin_key,
     delete_user_key,
     get_key_language,
     is_user_key_registered,
@@ -406,13 +408,13 @@ def continue_with_key(raw_user_key: str):
             *no_admin_skip,
         )
 
-    if selected_key == "admin":
+    if is_admin_key(selected_key):
         rows, dd_upd = _admin_refresh_updates()
         first_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
         q_md, hist_md = admin_load_key_details(first_key)
         return (
             gr.skip(),
-            gr.update(value="admin", interactive=False),
+            gr.update(value=get_admin_key(), interactive=False),
             gr.update(visible=False),  # init_panel
             gr.update(visible=False),  # lang_panel
             gr.update(visible=False),  # questionnaire_panel
@@ -543,7 +545,7 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
     selected_key = normalize_user_key(raw_user_key)
     no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
 
-    if not selected_key or selected_key == "admin" or not is_user_key_registered(selected_key):
+    if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         err_msg = "Error: Please enter a registered participant key code before selecting a language."
         return (
             gr.skip(),
@@ -581,7 +583,7 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
 
 def save_questionnaire_progress(raw_user_key: str, lang_val: str, *answers):
     selected_key = normalize_user_key(raw_user_key)
-    if not selected_key or selected_key == "admin" or not is_user_key_registered(selected_key):
+    if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         return "Error: Missing or unregistered participant key."
     ratings = _pad_ratings(list(answers))
     save_questionnaire_state(selected_key, lang_val, ratings, completed=False)
@@ -593,7 +595,7 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
     selected_key = normalize_user_key(raw_user_key)
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
 
-    if not selected_key or selected_key == "admin" or not is_user_key_registered(selected_key):
+    if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         err_msg = "Error: Missing or unregistered participant key."
         return (
             gr.skip(),
@@ -662,7 +664,7 @@ def back_to_key_entry():
 
 def return_to_start(locked_key: Optional[str], sid: Optional[str]):
     key = normalize_user_key(locked_key)
-    if key and key != "admin":
+    if key and not is_admin_key(key):
         clear_conversation_lease(key, sid)
     return (
         gr.update(visible=True),   # init_panel

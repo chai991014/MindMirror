@@ -2,7 +2,7 @@ from typing import Optional
 
 import gradio as gr
 
-from phase2.services.admin_manager import is_user_key_registered
+from phase2.services.admin_manager import is_admin_key, is_user_key_registered
 from phase2.services.questionnaire_store import (
     NUM_QUESTIONS,
     QUESTIONS_EN,
@@ -75,7 +75,7 @@ def open_questionnaire_updates(
 
 def save_questionnaire_progress(raw_user_key: str, lang_val: str, *answers):
     selected_key = normalize_user_key(raw_user_key)
-    if not selected_key or selected_key == "admin" or not is_user_key_registered(selected_key):
+    if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         return "Error: Missing or unregistered participant key."
     ratings = pad_ratings(list(answers))
     save_questionnaire_state(selected_key, lang_val, ratings, completed=False)

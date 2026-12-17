@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
+from dotenv import load_dotenv
 import shutil
 from typing import Optional
 
@@ -26,6 +28,19 @@ from phase2.services.session_manager import (
     user_dir,
 )
 
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+load_dotenv(REPO_ROOT / ".env")
+
+
+def get_admin_key() -> str:
+    raw = os.environ.get("ADMIN_KEY", "")
+    return normalize_user_key(raw)
+
+
+def is_admin_key(raw_key: Optional[str]) -> bool:
+    key = normalize_user_key(raw_key)
+    return bool(key) and key == get_admin_key()
+
 
 def _user_meta_file_path(user_key: str) -> Path:
     return user_dir(user_key) / "user.json"
@@ -45,7 +60,7 @@ def _write_user_meta(key: str) -> None:
 
 def is_user_key_registered(raw_key: Optional[str]) -> bool:
     key = normalize_user_key(raw_key)
-    if not key or key == "admin":
+    if not key or is_admin_key(key):
         return False
     if key in QUESTIONNAIRE_STATES or key in ACTIVE_KEY_LEASES:
         return True
@@ -59,17 +74,17 @@ def list_all_user_keys() -> list[str]:
 
     for k in QUESTIONNAIRE_STATES.keys():
         norm = normalize_user_key(k)
-        if norm and norm != "admin":
+        if norm and not is_admin_key(norm):
             keys.add(norm)
 
     for (k, _sid) in SESSION_HISTORIES.keys():
         norm = normalize_user_key(k)
-        if norm and norm != "admin":
+        if norm and not is_admin_key(norm):
             keys.add(norm)
 
     for k in ACTIVE_KEY_LEASES.keys():
         norm = normalize_user_key(k)
-        if norm and norm != "admin":
+        if norm and not is_admin_key(norm):
             keys.add(norm)
 
     if USERS_DB_DIR.exists():
@@ -87,7 +102,7 @@ def list_all_user_keys() -> list[str]:
                     k = ""
             if not k:
                 k = normalize_user_key(entry.name)
-            if k and k != "admin":
+            if k and not is_admin_key(k):
                 keys.add(k)
 
     return sorted(keys)
@@ -128,7 +143,7 @@ def register_user_key(raw_key: Optional[str]) -> tuple[bool, str, str]:
     key = normalize_user_key(raw_key)
     if not key:
         return False, "", "Error: Please enter a valid user key."
-    if key == "admin":
+    if is_admin_key(key):
         return False, key, "Error: 'admin' is reserved and cannot be added as a participant key."
     if is_user_key_registered(key):
         return False, key, f"Error: Key '{key}' already exists in user_db."
@@ -139,7 +154,7 @@ def register_user_key(raw_key: Optional[str]) -> tuple[bool, str, str]:
 
 def reset_user_key_data(user_key: str) -> None:
     key = normalize_user_key(user_key)
-    if not key or key == "admin":
+    if not key or is_admin_key(key):
         return
 
     clear_user_session_state(key, delete_turns_file=True)
@@ -151,7 +166,7 @@ def delete_user_key(user_key: Optional[str]) -> tuple[bool, str, str]:
     key = normalize_user_key(user_key)
     if not key:
         return False, "", "Error: Please select a participant key to delete."
-    if key == "admin":
+    if is_admin_key(key):
         return False, key, "Error: 'admin' cannot be deleted."
     if not is_user_key_registered(key):
         return False, key, f"Error: Key '{key}' is not registered in user_db."

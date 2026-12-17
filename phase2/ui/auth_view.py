@@ -2,6 +2,7 @@ from typing import Optional
 
 import gradio as gr
 
+from phase2.services.admin_manager import is_admin_key
 from phase2.services.session_manager import clear_conversation_lease, normalize_user_key
 
 
@@ -91,7 +92,7 @@ def back_to_key_entry():
 
 def return_to_start(locked_key: Optional[str], sid: Optional[str]):
     key = normalize_user_key(locked_key)
-    if key and key != "admin":
+    if key and not is_admin_key(key):
         clear_conversation_lease(key, sid)
     return (
         gr.update(visible=True),   # init_panel
