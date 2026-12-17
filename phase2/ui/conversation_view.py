@@ -4,7 +4,10 @@ from typing import Optional
 import gradio as gr
 from fastrtc import WebRTC
 
-from phase2.core.stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
+from phase2.core.stream_handler import (
+    LiveGeminiStreamHandler,
+    get_active_draft_transcript,
+)
 from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     KEY_LEASE_TTL_SEC,
@@ -101,18 +104,35 @@ def sync_transcript(
 
     now_ts = time.monotonic()
     playing_now = is_bot_audio_playing(key, now_ts)
-
     countdown_text = f"{rem}s (Playing)" if playing_now else f"{rem}s"
+
     history = get_or_load_key_history(key)
-    ui_empty = not current_messages
-    if len(history) == prev_count and not ui_empty:
-        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), countdown_text
+    raw_draft_user, raw_draft_bot, awaiting_greeting = get_active_draft_transcript(key, sid)
+    draft_user = raw_draft_user.lstrip()
+    draft_bot = raw_draft_bot.lstrip()
 
     messages = format_messages(key, history)
+    if draft_user.strip():
+        messages.append({"role": "user", "content": f"[{key}] {draft_user} …"})
+    elif awaiting_greeting and draft_bot.strip():
+        messages.append({"role": "user", "content": f"[{key}] [Greeting]"})
+    if draft_bot.strip():
+        messages.append({"role": "assistant", "content": f"{draft_bot} …"})
+
+    if current_messages == messages and len(history) == prev_count:
+        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), countdown_text
+
+    has_draft = bool(draft_user.strip() or draft_bot.strip())
+    status_text = (
+        f"User '{key}' · Session {sid} · Completed turns: {len(history)} · Streaming..."
+        if has_draft
+        else f"User '{key}' · Session {sid} · Completed turns: {len(history)}"
+    )
+
     return (
         messages,
         len(history),
-        f"User '{key}' · Session {sid} · Completed turns: {len(history)}",
+        status_text,
         gr.update(visible=True),
         gr.update(visible=False),
         gr.skip(),
@@ -122,7 +142,7 @@ def sync_transcript(
 
 def build_conversation_panel(handler: LiveGeminiStreamHandler):
     with gr.Column(visible=False) as main_ui:
-        with gr.Row(visible=True):
+        with gr.Row(visible=False):
             lang_dd = gr.Dropdown(
                 choices=["en", "zh"],
                 value="en",
@@ -141,12 +161,21 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
                 interactive=False,
             )
 
-        with gr.Row(visible=True):
+        with gr.Row(visible=False):
             status_box = gr.Textbox(
                 label="Status",
                 value="Waiting for initialization...",
                 interactive=False,
             )
+
+        chatbot = gr.Chatbot(
+            label="Conversation History",
+            height=300,
+            type="messages",
+            allow_tags=False,
+            autoscroll=False,
+            elem_id="chat-history",
+        )
 
         webrtc = WebRTC(
             mode="send-receive",
@@ -159,14 +188,6 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
                 "waiting": "Connecting...",
             },
             rtc_configuration={"iceServers": [{"urls": "stun:stun.l.google.com:19302"}]},
-        )
-
-        chatbot = gr.Chatbot(
-            label="Conversation History",
-            height=220,
-            type="messages",
-            allow_tags=False,
-            elem_id="chat-history",
         )
 
     return {
