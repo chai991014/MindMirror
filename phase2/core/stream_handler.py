@@ -58,6 +58,21 @@ ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
 ACTIVE_HANDLERS_LOCK = asyncio.Lock()
 
 
+def get_active_draft_transcript(session_key: str, session_id: str) -> tuple[str, str, bool]:
+    norm_key = (session_key or "").strip().lower()
+    sid = (session_id or "").strip()
+    if not norm_key or not sid:
+        return "", "", False
+    for handler in ACTIVE_HANDLERS.values():
+        if (
+            not handler._closed
+            and (handler._session_key or "").strip().lower() == norm_key
+            and (handler._client_session_id or "").strip() == sid
+        ):
+            return handler.get_draft_transcript()
+    return "", "", False
+
+
 def to_24k_1xN_float32(pcm_int16: np.ndarray) -> np.ndarray:
     arr = normalize_mono_float32(pcm_int16)
     if arr.size == 0:
@@ -110,6 +125,11 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             expected_layout=self.expected_layout,
             output_sample_rate=self.output_sample_rate,
         )
+
+    def get_draft_transcript(self) -> tuple[str, str, bool]:
+        user_draft = "".join(self._user_buf)
+        bot_draft = "".join(self._bot_buf)
+        return user_draft, bot_draft, bool(self._awaiting_initial_greeting)
 
     async def _register_active_handler(self) -> None:
         async with ACTIVE_HANDLERS_LOCK:
