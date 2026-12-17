@@ -3,9 +3,9 @@ from typing import Optional
 
 import gradio as gr
 
-from core.dialogue_engine import LiveAudioEngine
-from core.stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
-from services.admin_manager import (
+from phase2.core.dialogue_engine import LiveAudioEngine
+from phase2.core.stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
+from phase2.services.admin_manager import (
     admin_add_user_key,
     admin_delete_user,
     admin_load_key_details,
@@ -14,7 +14,7 @@ from services.admin_manager import (
     admin_reset_key,
     is_user_key_registered,
 )
-from services.questionnaire_store import (
+from phase2.services.questionnaire_store import (
     NUM_QUESTIONS,
     has_any_answer,
     load_questionnaire_state,
@@ -22,20 +22,20 @@ from services.questionnaire_store import (
     save_questionnaire_state,
     unanswered_indices,
 )
-from services.session_manager import (
+from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     new_session_id,
     normalize_user_key,
     prune_expired_leases,
 )
-from ui.admin_view import build_admin_panel
-from ui.auth_view import back_to_key_entry, build_auth_panels, return_to_start
-from ui.conversation_view import (
+from phase2.ui.admin_view import build_admin_panel
+from phase2.ui.auth_view import back_to_key_entry, build_auth_panels, return_to_start
+from phase2.ui.conversation_view import (
     build_conversation_panel,
     enter_conversation_updates,
     sync_transcript,
 )
-from ui.questionnaire_view import (
+from phase2.ui.questionnaire_view import (
     build_questionnaire_panel,
     build_questionnaire_status,
     open_questionnaire_updates,

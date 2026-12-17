@@ -6,7 +6,7 @@ import time
 from typing import Optional
 import uuid
 
-from core.prompt import TAT_STAGES
+from phase2.core.prompt import TAT_STAGES
 
 USER_DB_ROOT = Path(__file__).resolve().parent.parent / "user_db"
 USERS_DB_DIR = USER_DB_ROOT / "users"

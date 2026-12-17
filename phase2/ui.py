@@ -4,63 +4,39 @@ from typing import Optional
 import gradio as gr
 from fastrtc import WebRTC
 
-from dialogue_engine import LiveAudioEngine
-from session_manager import (
+from core.dialogue_engine import LiveAudioEngine
+from core.stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
+from services.admin_manager import (
+    delete_user_key,
+    get_key_language,
+    is_user_key_registered,
+    list_all_user_keys,
+    register_user_key,
+    reset_user_key_data,
+)
+from services.session_manager import (
     ACTIVE_KEY_LEASES,
     KEY_LEASE_TTL_SEC,
     clear_conversation_lease,
-    delete_user_key,
     format_messages,
-    get_key_language,
     get_or_load_key_history,
     is_bot_audio_playing,
     is_lease_valid,
-    is_user_key_registered,
-    list_all_user_keys,
-    load_questionnaire_state,
     new_session_id,
     normalize_user_key,
     prune_expired_leases,
-    register_user_key,
     remaining_lease_sec,
-    reset_user_key_data,
-    save_questionnaire_state,
     start_conversation_lease,
 )
-
-from stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
-
-RATING_CHOICES_EN: list[str] = [
-    "1 - Strongly Disagree",
-    "2 - Disagree",
-    "3 - Neutral",
-    "4 - Agree",
-    "5 - Strongly Agree",
-]
-
-RATING_CHOICES_ZH: list[str] = [
-    "1 - 非常不同意",
-    "2 - 不同意",
-    "3 - 一般 / 中立",
-    "4 - 同意",
-    "5 - 非常同意",
-]
-
-QUESTIONS_EN: list[str] = [
-    "1. I feel comfortable starting conversations with new people.",
-    "2. I prefer to plan tasks step by step before taking action.",
-    "3. I stay calm when unexpected changes disrupt my schedule.",
-    "4. I address disagreements directly and constructively during teamwork.",
-]
-
-QUESTIONS_ZH: list[str] = [
-    "1. 我在和陌生人开始交谈时感到轻松自然。",
-    "2. 在采取行动前，我习惯先一步步做好规划。",
-    "3. 当突发变化打乱原有安排时，我能保持冷静。",
-    "4. 在团队协作中遇到分歧时，我会直接且建设性地沟通解决。",
-]
-
-NUM_QUESTIONS = len(QUESTIONS_EN)
+from services.questionnaire_store import (
+    NUM_QUESTIONS,
+    QUESTIONS_EN,
+    QUESTIONS_ZH,
+    RATING_CHOICES_EN,
+    RATING_CHOICES_ZH,
+    load_questionnaire_state,
+    save_questionnaire_state,
+)
 
 
 def _questions_for_lang(lang: str) -> list[str]:

@@ -2,8 +2,8 @@ from typing import Optional
 
 import gradio as gr
 
-from services.admin_manager import is_user_key_registered
-from services.questionnaire_store import (
+from phase2.services.admin_manager import is_user_key_registered
+from phase2.services.questionnaire_store import (
     NUM_QUESTIONS,
     QUESTIONS_EN,
     RATING_CHOICES_EN,
@@ -14,7 +14,7 @@ from services.questionnaire_store import (
     save_questionnaire_state,
     unanswered_indices,
 )
-from services.session_manager import normalize_user_key
+from phase2.services.session_manager import normalize_user_key
 
 
 def build_questionnaire_status(lang: str, ratings: list[Optional[int]], extra_note: str = "") -> str:

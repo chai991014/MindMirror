@@ -6,7 +6,7 @@ from typing import Optional
 
 import gradio as gr
 
-from services.questionnaire_store import (
+from phase2.services.questionnaire_store import (
     NUM_QUESTIONS,
     QUESTIONNAIRE_STATES,
     choices_for_lang,
@@ -15,7 +15,7 @@ from services.questionnaire_store import (
     pad_ratings,
     questions_for_lang,
 )
-from services.session_manager import (
+from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     SESSION_HISTORIES,
     USERS_DB_DIR,

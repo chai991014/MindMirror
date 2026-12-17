@@ -2,7 +2,7 @@ from typing import Optional
 
 import gradio as gr
 
-from services.session_manager import clear_conversation_lease, normalize_user_key
+from phase2.services.session_manager import clear_conversation_lease, normalize_user_key
 
 
 def build_auth_panels():

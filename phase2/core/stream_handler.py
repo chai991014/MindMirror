@@ -8,19 +8,19 @@ from fastrtc import AsyncStreamHandler, WebRTC
 from google.genai import types
 from websockets.exceptions import ConnectionClosed
 
-from core.dialogue_engine import (
+from phase2.core.dialogue_engine import (
     LiveAudioEngine,
     _sanitize_pcm16_bytes,
     build_turn_instruction,
     float32_to_pcm16_16k_bytes,
 )
-from core.prompt import (
+from phase2.core.prompt import (
     TAT_STAGES,
     build_initial_session_instruction,
     build_session_greeting_prompt,
     build_silence_nudge_prompt,
 )
-from services.session_manager import (
+from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     BOT_PLAYING_KEYS,
     BOT_PLAYING_UNTIL,

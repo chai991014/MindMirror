@@ -4,8 +4,8 @@ from typing import Optional
 import gradio as gr
 from fastrtc import WebRTC
 
-from core.stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
-from services.session_manager import (
+from phase2.core.stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
+from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     KEY_LEASE_TTL_SEC,
     format_messages,

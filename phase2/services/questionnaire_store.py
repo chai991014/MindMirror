@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from services.session_manager import normalize_user_key, user_dir
+from phase2.services.session_manager import normalize_user_key, user_dir
 
 RATING_CHOICES_EN: list[str] = [
     "1 - Strongly Disagree",

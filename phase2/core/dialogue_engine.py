@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from core.prompt import TAT_STAGES, build_initial_session_instruction
+from phase2.core.prompt import TAT_STAGES, build_initial_session_instruction
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 load_dotenv(REPO_ROOT / ".env")
