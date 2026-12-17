@@ -2,10 +2,10 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import shutil
 import time
 from typing import Optional
 import uuid
-import shutil
 import wave
 
 from phase2.core.prompt import TAT_STAGES
@@ -16,9 +16,11 @@ USERS_DB_DIR = USER_DB_ROOT / "users"
 SAVE_TURN_AUDIO = True
 MIN_AUDIO_SEC = 0.5
 MAX_AUDIO_SEC = 30.0
+DEFAULT_SPEECH_HOLD_SEC = 2.5
+DEFAULT_TAIL_TRIM_RATIO = 0.8
 
 KEY_LEASE_TTL_SEC = 60.0
-SILENCE_NUDGE_SEC = 15.0
+SILENCE_NUDGE_SEC = 10.0
 MAX_SILENCE_NUDGES = 3
 
 # Keyed by (normalized_user_key, session_id)
@@ -301,20 +303,51 @@ def next_turn_id(user_key: str) -> str:
     return f"turn_{count + 1:03d}"
 
 
+def trim_end_by_hold_ratio(
+    pcm16_bytes: bytes,
+    sample_rate: int = 16000,
+    hold_sec: float = DEFAULT_SPEECH_HOLD_SEC,
+    trim_ratio: float = DEFAULT_TAIL_TRIM_RATIO,
+    min_keep_sec: float = MIN_AUDIO_SEC,
+) -> bytes:
+    if not pcm16_bytes or sample_rate <= 0:
+        return pcm16_bytes
+
+    bytes_per_sample = 2  # mono int16
+    total_samples = len(pcm16_bytes) // bytes_per_sample
+    min_samples = int(round(min_keep_sec * sample_rate))
+    if total_samples <= min_samples:
+        return pcm16_bytes
+
+    trim_sec = max(0.0, hold_sec * max(0.0, trim_ratio))
+    trim_samples = int(round(trim_sec * sample_rate))
+    keep_samples = max(min_samples, total_samples - trim_samples)
+    return pcm16_bytes[: keep_samples * bytes_per_sample]
+
+
 def save_turn_audio_wav(
     user_key: str,
     turn_id: str,
     pcm16_bytes: bytes,
     sample_rate: int = 16000,
+    hold_sec: float = DEFAULT_SPEECH_HOLD_SEC,
+    trim_ratio: float = DEFAULT_TAIL_TRIM_RATIO,
 ) -> tuple[Optional[str], float, str]:
-    duration_sec = round(len(pcm16_bytes) / float(sample_rate * 2), 3) if pcm16_bytes else 0.0
+    raw_duration_sec = round(len(pcm16_bytes) / float(sample_rate * 2), 3) if pcm16_bytes else 0.0
 
     if not SAVE_TURN_AUDIO or not pcm16_bytes:
-        return None, duration_sec, "empty" if not pcm16_bytes else "saving_disabled"
+        return None, raw_duration_sec, "empty" if not pcm16_bytes else "saving_disabled"
 
-    if duration_sec < MIN_AUDIO_SEC:
-        return None, duration_sec, "too_short"
+    if raw_duration_sec < MIN_AUDIO_SEC:
+        return None, raw_duration_sec, "too_short"
 
+    final_pcm = trim_end_by_hold_ratio(
+        pcm16_bytes,
+        sample_rate=sample_rate,
+        hold_sec=hold_sec,
+        trim_ratio=trim_ratio,
+    )
+    duration_sec = round(len(final_pcm) / float(sample_rate * 2), 3) if final_pcm else 0.0
     quality_flag = "unusually_long" if duration_sec > MAX_AUDIO_SEC else "ok"
 
     audio_dir = user_audio_dir(user_key)
@@ -325,6 +358,6 @@ def save_turn_audio_wav(
         wf.setnchannels(1)
         wf.setsampwidth(2)  # PCM16 = 2 bytes per sample
         wf.setframerate(sample_rate)
-        wf.writeframes(pcm16_bytes)
+        wf.writeframes(final_pcm)
 
     return f"audio/{turn_id}.wav", duration_sec, quality_flag

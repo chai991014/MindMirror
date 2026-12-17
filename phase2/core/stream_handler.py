@@ -13,6 +13,7 @@ from phase2.core.dialogue_engine import (
     LiveAudioEngine,
     _sanitize_pcm16_bytes,
     build_turn_instruction,
+    normalize_mono_float32,
     float32_to_pcm16_16k_bytes,
 )
 from phase2.core.prompt import (
@@ -54,24 +55,21 @@ ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
 ACTIVE_HANDLERS_LOCK = asyncio.Lock()
 
 PRE_ROLL_BYTES = 9600
-SPEECH_RMS_MIN = 0.006
-RMS_WINDOW_SEC = 1.5
-FLAT_SPAN_MAX = 0.06
-OSC_SPAN_MAX = 0.08
-OSC_MIN_FLIPS = 4
-SPEECH_HOLD_SEC = 1.2
+DYNAMIC_RMS_MIN = 0.006
+DYNAMIC_RMS_MAX = 0.035
+DYNAMIC_RMS_INIT = 0.012
+DYNAMIC_RMS_MARGIN = 1.35
+DYNAMIC_RMS_ALPHA_NOISE = 0.03
+DYNAMIC_RMS_ALPHA_SPEECH = 0.02
+STUCK_FRAME_RMS_REPEAT_LIMIT = 8
+SPEECH_HOLD_SEC = 2.5
 
 
 def to_24k_1xN_float32(pcm_int16: np.ndarray) -> np.ndarray:
-    arr = np.asarray(pcm_int16, dtype=np.float32).squeeze()
-    if arr.ndim > 1:
-        arr = arr.mean(axis=-1)
+    arr = normalize_mono_float32(pcm_int16)
     if arr.size == 0:
         return np.zeros((1, 0), dtype=np.float32)
-    peak = float(np.max(np.abs(arr)))
-    if peak > 1.0:
-        arr = arr / (32768.0 if peak <= 32768.0 else peak)
-    return np.clip(arr, -1.0, 1.0).reshape(1, -1).astype(np.float32)
+    return arr.reshape(1, -1).astype(np.float32)
 
 
 class LiveGeminiStreamHandler(AsyncStreamHandler):
@@ -240,6 +238,37 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                     turn_complete=True,
                 )
 
+    def _eval_dynamic_rms_gate(self, frame_rms: float) -> tuple[bool, float]:
+        thresh = getattr(self, "_dyn_rms_thresh", DYNAMIC_RMS_INIT)
+        thresh = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX, thresh))
+
+        prev_rms = getattr(self, "_prev_gate_rms", None)
+        repeat_count = getattr(self, "_same_rms_count", 0)
+        if prev_rms is not None and abs(frame_rms - prev_rms) < 1e-7:
+            repeat_count += 1
+        else:
+            repeat_count = 0
+        self._prev_gate_rms = frame_rms
+        self._same_rms_count = repeat_count
+        self._is_stuck_repeat = repeat_count >= STUCK_FRAME_RMS_REPEAT_LIMIT
+
+        if self._is_stuck_repeat:
+            return False, thresh
+
+        is_speech = frame_rms >= thresh
+
+        if not is_speech:
+            est_floor = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX * 0.7, frame_rms))
+            target = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX, est_floor * DYNAMIC_RMS_MARGIN))
+            thresh = (1.0 - DYNAMIC_RMS_ALPHA_NOISE) * thresh + DYNAMIC_RMS_ALPHA_NOISE * target
+        else:
+            baseline = max(DYNAMIC_RMS_MIN, min(thresh, DYNAMIC_RMS_INIT))
+            thresh = (1.0 - DYNAMIC_RMS_ALPHA_SPEECH) * thresh + DYNAMIC_RMS_ALPHA_SPEECH * baseline
+
+        thresh = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX, thresh))
+        self._dyn_rms_thresh = thresh
+        return is_speech, thresh
+
     def _push_pre_roll(self, pcm_16k: bytes) -> None:
         if not pcm_16k:
             return
@@ -367,6 +396,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                         turn_id,
                                         turn_pcm_bytes,
                                         16000,
+                                        self._osc_hold_sec,
                                     )
                                 append_turn_log(
                                     session_key=self._session_key,
@@ -490,14 +520,9 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             return
 
         src_sr, samples = frame
-        norm = np.asarray(samples, dtype=np.float32).squeeze()
-        if norm.ndim > 1:
-            norm = norm.mean(axis=-1)
+        norm = normalize_mono_float32(samples)
         if norm.size == 0:
             return
-        if float(np.max(np.abs(norm))) > 1.5:
-            norm = norm / 32768.0
-        norm = np.clip(norm, -1.0, 1.0).astype(np.float32)
         frame_rms = float(np.sqrt(np.mean(norm ** 2)))
 
         pcm_16k = float32_to_pcm16_16k_bytes(norm, int(src_sr))
@@ -510,31 +535,9 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._rx_frame_count += 1
 
         now = time.monotonic()
-        self._recent_rms.append((now, frame_rms))
-        self._recent_rms = [(t, r) for (t, r) in self._recent_rms if (now - t) <= RMS_WINDOW_SEC]
+        hold_sec = getattr(self, "_osc_hold_sec", SPEECH_HOLD_SEC)
+        user_actively_speaking, active_thresh = self._eval_dynamic_rms_gate(frame_rms)
 
-        vals = np.array([r for (_t, r) in self._recent_rms], dtype=np.float32)
-        max_speech_sec = 10.0
-
-        recent_span = float(np.max(vals) - np.min(vals)) if vals.size >= 3 else 0.0
-        is_narrow_or_flat = (vals.size >= 4) and (recent_span <= FLAT_SPAN_MAX)
-
-        centered = vals - float(np.mean(vals)) if vals.size >= 4 else np.array([], dtype=np.float32)
-        sign_flips = int(np.sum(np.diff(np.signbit(centered)) != 0)) if centered.size >= 2 else 0
-        is_oscillating_noise = (vals.size >= 6) and (sign_flips >= OSC_MIN_FLIPS) and (recent_span <= OSC_SPAN_MAX)
-
-        is_ambient_or_silence = (frame_rms < SPEECH_RMS_MIN) or is_narrow_or_flat or is_oscillating_noise
-
-        if is_ambient_or_silence:
-            if self._noise_band is None and vals.size >= 4:
-                pad = max(0.015, 0.40 * recent_span)
-                self._noise_band = (float(np.min(vals)) - pad, float(np.max(vals)) + pad)
-        elif self._noise_band is not None:
-            low_b, high_b = self._noise_band
-            if frame_rms < low_b or frame_rms > high_b:
-                self._noise_band = None
-
-        user_actively_speaking = (frame_rms >= SPEECH_RMS_MIN) and (not is_ambient_or_silence)
         still_playing = (
             self._bot_turn_active
             or (not self._out_queue.empty())
@@ -569,14 +572,12 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._pcm_send_buf.extend(pcm_16k)
             self._turn_audio_buf.extend(pcm_16k)
         elif self._in_speech:
+            if frame_rms >= active_thresh and not getattr(self, "_is_stuck_repeat", False):
+                self._last_speech_ts = now
             self._pcm_send_buf.extend(pcm_16k)
             self._turn_audio_buf.extend(pcm_16k)
-            exceeded_max = (
-                self._speech_start_ts is not None
-                and (now - self._speech_start_ts) >= max_speech_sec
-            )
-            settled_long_enough = (now - self._last_speech_ts) >= self._osc_hold_sec
-            if settled_long_enough or exceeded_max:
+            settled_long_enough = (now - self._last_speech_ts) >= hold_sec
+            if settled_long_enough:
                 self._in_speech = False
                 self._speech_start_ts = None
                 if self._utterance_end_ts is None:
@@ -600,8 +601,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 cur_rem = remaining_lease_sec(self._session_key, self._client_session_id)
                 print(
                     f"[VAD_IDLE] key={self._session_key} sid={self._client_session_id} "
-                    f"in_speech={self._in_speech} rms={frame_rms:.4f} span={recent_span:.4f} "
-                    f"flips={sign_flips} lease_rem={cur_rem}s",
+                    f"in_speech={self._in_speech} rms={frame_rms:.4f} thresh={active_thresh:.4f} "
+                    f"lease_rem={cur_rem}s",
                     flush=True,
                 )
 

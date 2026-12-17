@@ -31,15 +31,22 @@ def create_live_client() -> genai.Client:
 
 
 def normalize_mono_float32(samples: np.ndarray) -> np.ndarray:
-    arr = np.asarray(samples, dtype=np.float32).squeeze()
-    if arr.ndim > 1:
-        arr = arr.mean(axis=-1)
-    if arr.size == 0:
+    raw = np.asarray(samples).squeeze()
+    if raw.size == 0:
         return np.zeros((0,), dtype=np.float32)
 
-    peak = float(np.max(np.abs(arr)))
-    if peak > 1.0:
-        arr = arr / (32768.0 if peak <= 32768.0 else peak)
+    if np.issubdtype(raw.dtype, np.integer):
+        info = np.iinfo(raw.dtype)
+        scale = float(max(abs(info.min), info.max))  # int16 -> 32768.0
+        arr = raw.astype(np.float32) / scale
+    else:
+        arr = raw.astype(np.float32)
+        peak = float(np.max(np.abs(arr)))
+        if peak > 1.5:
+            arr = arr / (32768.0 if peak <= 32768.0 else peak)
+
+    if arr.ndim > 1:
+        arr = arr.mean(axis=-1)
     return np.clip(arr, -1.0, 1.0).astype(np.float32)
 
 
@@ -127,7 +134,7 @@ class LiveAudioEngine:
             realtime_input_config=types.RealtimeInputConfig(
                 automatic_activity_detection=types.AutomaticActivityDetection(
                     disabled=False,
-                    silence_duration_ms=500,
+                    silence_duration_ms=2000,
                 ),
             ),
             system_instruction=types.Content(
