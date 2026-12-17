@@ -5,10 +5,11 @@ from typing import Optional
 
 from phase2.core.audio_utils import DEFAULT_SPEECH_HOLD_SEC
 
-PRE_ROLL_BYTES = 9600
-DYNAMIC_RMS_MIN = 0.006
+PRE_ROLL_BYTES = 32000
+PRE_ROLL_MIN_RMS = 1e-6
+DYNAMIC_RMS_MIN = 0.002
 DYNAMIC_RMS_MAX = 0.035
-DYNAMIC_RMS_INIT = 0.012
+DYNAMIC_RMS_INIT = 0.005
 DYNAMIC_RMS_MARGIN = 1.35
 DYNAMIC_RMS_ALPHA_NOISE = 0.03
 DYNAMIC_RMS_ALPHA_SPEECH = 0.02
@@ -68,8 +69,8 @@ class TurnAudioCapture:
         self.dyn_rms_thresh = thresh
         return is_speech, thresh
 
-    def push_pre_roll(self, pcm_16k: bytes) -> None:
-        if not pcm_16k:
+    def push_pre_roll(self, pcm_16k: bytes, frame_rms: float = 1.0) -> None:
+        if not pcm_16k or frame_rms < PRE_ROLL_MIN_RMS:
             return
         self.pre_roll_buf.append(pcm_16k)
         self.pre_roll_bytes += len(pcm_16k)
@@ -77,12 +78,18 @@ class TurnAudioCapture:
             evicted = self.pre_roll_buf.popleft()
             self.pre_roll_bytes -= len(evicted)
 
-    def begin_turn(self, now: float, include_pre_roll: bool = True) -> None:
+    def begin_turn(
+        self,
+        now: float,
+        include_pre_roll: bool = True,
+        clear_existing: bool = True,
+    ) -> None:
         self.in_speech = True
         self.speech_start_ts = now
         self.utterance_end_ts = None
         self.flushed_this_pause = False
-        self.turn_audio_buf.clear()
+        if clear_existing:
+            self.turn_audio_buf.clear()
         if include_pre_roll and self.pre_roll_buf:
             self.turn_audio_buf.extend(b"".join(self.pre_roll_buf))
             self.pre_roll_buf.clear()

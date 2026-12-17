@@ -7,6 +7,7 @@ import numpy as np
 MIN_AUDIO_SEC = 0.5
 MAX_AUDIO_SEC = 30.0
 DEFAULT_SPEECH_HOLD_SEC = 2.5
+DEFAULT_MIN_TRIM_HOLD_RATIO = 1.2
 DEFAULT_TAIL_TRIM_RATIO = 0.8
 
 
@@ -59,14 +60,21 @@ def trim_end_by_hold_ratio(
     hold_sec: float = DEFAULT_SPEECH_HOLD_SEC,
     trim_ratio: float = DEFAULT_TAIL_TRIM_RATIO,
     min_keep_sec: float = MIN_AUDIO_SEC,
+    min_trim_hold_ratio: float = DEFAULT_MIN_TRIM_HOLD_RATIO,
 ) -> bytes:
     if not pcm16_bytes or sample_rate <= 0:
         return pcm16_bytes
 
     bytes_per_sample = 2  # mono int16
     total_samples = len(pcm16_bytes) // bytes_per_sample
+    duration_sec = total_samples / float(sample_rate)
     min_samples = int(round(min_keep_sec * sample_rate))
+
     if total_samples <= min_samples:
+        return pcm16_bytes
+
+    skip_threshold_sec = max(0.0, float(hold_sec) * max(0.0, float(min_trim_hold_ratio)))
+    if duration_sec <= skip_threshold_sec:
         return pcm16_bytes
 
     trim_sec = max(0.0, float(hold_sec) * max(0.0, float(trim_ratio)))

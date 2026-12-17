@@ -35,7 +35,6 @@ from phase2.services.session_manager import (
     is_bot_audio_playing,
     next_turn_id,
     normalize_user_key,
-    remaining_lease_sec,
     save_turn_audio_wav,
     set_bot_playing_state,
     touch_key_lease,
@@ -489,7 +488,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 self._suppress_bot_audio = False
                 self._capture.begin_turn(
                     now=now,
-                    include_pre_roll=not bool(self._capture.turn_audio_buf),
+                    include_pre_roll=True,
+                    clear_existing=not bool(self._capture.turn_audio_buf),
                 )
                 while not self._out_queue.empty():
                     try:
@@ -517,15 +517,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         self._session = None
                 return
         else:
-            self._capture.push_pre_roll(pcm_16k)
-            if self._rx_frame_count % 50 == 0:
-                cur_rem = remaining_lease_sec(self._session_key, self._client_session_id)
-                print(
-                    f"[VAD_IDLE] key={self._session_key} sid={self._client_session_id} "
-                    f"in_speech={self._capture.in_speech} rms={frame_rms:.4f} thresh={active_thresh:.4f} "
-                    f"lease_rem={cur_rem}s",
-                    flush=True,
-                )
+            self._capture.push_pre_roll(pcm_16k, frame_rms=frame_rms)
 
         chunk = self._capture.pop_send_chunk()
         if chunk:
