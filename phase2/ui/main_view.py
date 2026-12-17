@@ -248,6 +248,7 @@ def build_ui(
                 session_id_state,
                 conv["chatbot"],
                 main_ui_visible_state,
+                conv["speaking_wave"],
             ],
             outputs=[
                 conv["chatbot"],
@@ -257,6 +258,7 @@ def build_ui(
                 auth["expired_panel"],
                 auth["expired_msg_box"],
                 conv["expiry_countdown_box"],
+                conv["speaking_wave"],
             ],
             queue=False,
         )

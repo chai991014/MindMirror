@@ -73,6 +73,21 @@ def get_active_draft_transcript(session_key: str, session_id: str) -> tuple[str,
     return "", "", False
 
 
+def get_active_user_voice_state(session_key: str, session_id: str) -> tuple[bool, float]:
+    norm_key = (session_key or "").strip().lower()
+    sid = (session_id or "").strip()
+    if not norm_key or not sid:
+        return False, 0.0
+    for handler in ACTIVE_HANDLERS.values():
+        if (
+            not handler._closed
+            and (handler._session_key or "").strip().lower() == norm_key
+            and (handler._client_session_id or "").strip() == sid
+        ):
+            return handler.get_user_voice_state()
+    return False, 0.0
+
+
 def to_24k_1xN_float32(pcm_int16: np.ndarray) -> np.ndarray:
     arr = normalize_mono_float32(pcm_int16)
     if arr.size == 0:
@@ -118,6 +133,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._current_turn_is_nudge = False
         self._capture = TurnAudioCapture()
+        self._user_speaking: bool = False
+        self._user_rms_level: float = 0.0
 
     def copy(self) -> "LiveGeminiStreamHandler":
         return LiveGeminiStreamHandler(
@@ -125,6 +142,11 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             expected_layout=self.expected_layout,
             output_sample_rate=self.output_sample_rate,
         )
+
+    def get_user_voice_state(self) -> tuple[bool, float]:
+        if not self._capture.in_speech:
+            return False, 0.0
+        return bool(self._user_speaking), float(self._user_rms_level)
 
     def get_draft_transcript(self) -> tuple[str, str, bool]:
         user_draft = "".join(self._user_buf)
@@ -488,6 +510,21 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         now = time.monotonic()
         user_actively_speaking, active_thresh = self._capture.eval_rms_gate(frame_rms)
 
+        if user_actively_speaking or self._capture.in_speech:
+            denom = max(active_thresh * 3.0, 0.02)
+            raw_level = max(0.0, min(1.0, (frame_rms - active_thresh * 0.6) / denom))
+            if user_actively_speaking:
+                self._user_speaking = True
+                self._user_rms_level = max(raw_level, self._user_rms_level * 0.55 + raw_level * 0.45)
+            else:
+                self._user_rms_level *= 0.75
+                if self._user_rms_level < 0.05:
+                    self._user_speaking = False
+                    self._user_rms_level = 0.0
+        else:
+            self._user_speaking = False
+            self._user_rms_level = 0.0
+
         still_playing = (
             self._bot_turn_active
             or (not self._out_queue.empty())
@@ -570,6 +607,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
     async def shutdown(self) -> None:
         self._closed = True
+        self._user_speaking = False
+        self._user_rms_level = 0.0
         self._bot_turn_active = False
         self._bot_audio_playing_until = 0.0
         set_bot_playing_state(self._session_key, False)

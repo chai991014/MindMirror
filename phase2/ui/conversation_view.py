@@ -7,6 +7,7 @@ from fastrtc import WebRTC
 from phase2.core.stream_handler import (
     LiveGeminiStreamHandler,
     get_active_draft_transcript,
+    get_active_user_voice_state,
 )
 from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
@@ -47,17 +48,50 @@ def enter_conversation_updates(selected_key: str, selected_lang: str):
     )
 
 
+def _render_speaking_wave_html(is_speaking: bool, rms_level: float) -> str:
+    bar_count = 21
+    if not is_speaking:
+        level = 0
+    else:
+        level = max(1, min(4, int(rms_level * 4) + 1))
+
+    active_cls = f"is-speaking level-{level}" if is_speaking else "is-idle level-0"
+    mid = (bar_count - 1) / 2.0
+    bar_items: list[str] = []
+    for idx in range(bar_count):
+        # Smoothly stagger phase from center outward so it reads like a wave
+        dist = abs(idx - mid) / max(mid, 1.0)
+        delay_sec = round(dist * 0.28, 3)
+        bar_items.append(
+            f'<span class="mm-wave-bar bar-{idx + 1}" style="animation-delay: {delay_sec}s;"></span>'
+        )
+
+    bars = "".join(bar_items)
+    label = f"Speaking · RMS {int(round(rms_level * 100))}%" if is_speaking else "Ready"
+    label_html = f'<span class="mm-wave-label">{label}</span>' if label else ""
+    return (
+        f'<div class="mm-wave-wrap {active_cls}" data-level="{level}">'
+        f'<div class="mm-wave-bars">{bars}</div>'
+        f"{label_html}"
+        f"</div>"
+    )
+
+
 def sync_transcript(
     last_count: Optional[int],
     locked_key: Optional[str],
     session_id: Optional[str],
     current_messages: Optional[list[dict]],
     main_ui_visible: bool,
+    current_wave_html: Optional[str] = None,
 ):
+    idle_wave_html = _render_speaking_wave_html(False, 0.0)
+
     if not main_ui_visible:
         return (
             gr.skip(),
             (last_count if isinstance(last_count, int) else 0),
+            gr.skip(),
             gr.skip(),
             gr.skip(),
             gr.skip(),
@@ -69,12 +103,12 @@ def sync_transcript(
     raw_sid = session_id() if callable(session_id) else session_id
     sid = str(raw_sid or "").strip()
     if not sid:
-        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
 
     key = normalize_user_key(locked_key)
     lease_info = ACTIVE_KEY_LEASES.get(key)
     if not isinstance(lease_info, dict) or lease_info.get("session_id") != sid:
-        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
 
     rem = remaining_lease_sec(key, sid)
     valid = is_lease_valid(key, sid)
@@ -100,11 +134,16 @@ def sync_transcript(
             gr.update(visible=True),
             reason_text,
             "0s (Expired)",
+            idle_wave_html,
         )
 
     now_ts = time.monotonic()
     playing_now = is_bot_audio_playing(key, now_ts)
     countdown_text = f"{rem}s (Playing)" if playing_now else f"{rem}s"
+
+    is_speaking, rms_level = get_active_user_voice_state(key, sid)
+    wave_html = _render_speaking_wave_html(is_speaking, rms_level)
+    wave_out = gr.skip() if current_wave_html == wave_html else wave_html
 
     history = get_or_load_key_history(key)
     raw_draft_user, raw_draft_bot, awaiting_greeting = get_active_draft_transcript(key, sid)
@@ -120,7 +159,7 @@ def sync_transcript(
         messages.append({"role": "assistant", "content": f"{draft_bot} …"})
 
     if current_messages == messages and len(history) == prev_count:
-        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), countdown_text
+        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), countdown_text, wave_out
 
     has_draft = bool(draft_user.strip() or draft_bot.strip())
     status_text = (
@@ -137,6 +176,7 @@ def sync_transcript(
         gr.update(visible=False),
         gr.skip(),
         countdown_text,
+        wave_out,
     )
 
 
@@ -177,6 +217,13 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
             elem_id="chat-history",
         )
 
+        gr.Markdown("<div style='text-align: center;'><strong>Input Mic Audio Wave</strong></div>")
+
+        speaking_wave = gr.HTML(
+            value=_render_speaking_wave_html(False, 0.0),
+            elem_id="speaking-wave",
+        )
+
         webrtc = WebRTC(
             mode="send-receive",
             modality="audio",
@@ -197,6 +244,7 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
         "expiry_countdown_box": expiry_countdown_box,
         "status_box": status_box,
         "webrtc": webrtc,
+        "speaking_wave": speaking_wave,
         "chatbot": chatbot,
         "handler": handler,
     }
