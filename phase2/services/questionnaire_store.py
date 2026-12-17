@@ -21,23 +21,36 @@ RATING_CHOICES_ZH: list[str] = [
     "5 - 非常同意",
 ]
 
-QUESTIONS_EN: list[str] = [
-    "1. I feel comfortable starting conversations with new people.",
-    "2. I prefer to plan tasks step by step before taking action.",
-    "3. I stay calm when unexpected changes disrupt my schedule.",
-    "4. I address disagreements directly and constructively during teamwork.",
-]
+TRAIT_KEYS: tuple[str, ...] = ("O", "C", "E", "A", "N")
 
-QUESTIONS_ZH: list[str] = [
-    "1. 我在和陌生人开始交谈时感到轻松自然。",
-    "2. 在采取行动前，我习惯先一步步做好规划。",
-    "3. 当突发变化打乱原有安排时，我能保持冷静。",
-    "4. 在团队协作中遇到分歧时，我会直接且建设性地沟通解决。",
-]
 
-NUM_QUESTIONS = len(QUESTIONS_EN)
+def _resolve_assets_dir() -> Path:
+    phase2_assets = Path(__file__).resolve().parents[1] / "assets"
+    if (phase2_assets / "bfi44_en.json").exists():
+        return phase2_assets
+    cwd_assets = Path.cwd() / "phase2" / "assets"
+    if (cwd_assets / "bfi44_en.json").exists():
+        return cwd_assets
+    return Path.cwd() / "assets"
 
-# Keyed by normalized_user_key -> dict(key, language, answers, completed, updated_at)
+
+def _load_bfi_items(filename: str) -> list[dict]:
+    path = _resolve_assets_dir() / filename
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list) or len(data) != 44:
+        raise ValueError(f"Expected 44 BFI items in {path}, got {len(data) if isinstance(data, list) else type(data)}")
+    ordered = sorted(data, key=lambda item: int(item["id"]))
+    return ordered
+
+
+BFI_ITEMS_EN: list[dict] = _load_bfi_items("bfi44_en.json")
+BFI_ITEMS_ZH: list[dict] = _load_bfi_items("bfi44_zh.json")
+
+QUESTIONS_EN: list[str] = [f"{item['id']}. {item['text']}" for item in BFI_ITEMS_EN]
+QUESTIONS_ZH: list[str] = [f"{item['id']}. {item['text']}" for item in BFI_ITEMS_ZH]
+
+NUM_QUESTIONS: int = len(BFI_ITEMS_EN)
+
 QUESTIONNAIRE_STATES: dict[str, dict] = {}
 
 
@@ -82,6 +95,66 @@ def has_any_answer(ratings: list[Optional[int]]) -> bool:
     return any(val is not None for val in ratings)
 
 
+def score_bfi44(ratings: list[Optional[int]]) -> Optional[dict]:
+    padded = pad_ratings(ratings)
+    if any(val is None for val in padded):
+        return None
+
+    item_scores: dict[int, int] = {}
+    trait_vals: dict[str, list[int]] = {k: [] for k in TRAIT_KEYS}
+
+    for idx, item in enumerate(BFI_ITEMS_EN):
+        item_id = int(item["id"])
+        raw_val = int(padded[idx])
+        scored_val = (6 - raw_val) if bool(item.get("reverse", False)) else raw_val
+        item_scores[item_id] = scored_val
+        trait = str(item["trait"]).upper()
+        if trait in trait_vals:
+            trait_vals[trait].append(scored_val)
+
+    means_1_to_5 = {
+        trait: round(sum(vals) / len(vals), 4)
+        for trait, vals in trait_vals.items()
+        if vals
+    }
+    norm_0_to_1 = {
+        trait: round((score - 1.0) / 4.0, 4)
+        for trait, score in means_1_to_5.items()
+    }
+    return {
+        "mean_1_to_5": means_1_to_5,
+        "norm_0_to_1": norm_0_to_1,
+        "item_scored": item_scores,
+    }
+
+
+def get_ocean_display_map(
+    state: Optional[dict],
+    placeholder: str = "-",
+) -> dict[str, str]:
+    empty = {k: placeholder for k in TRAIT_KEYS}
+    if not isinstance(state, dict):
+        return empty
+
+    answers = pad_ratings(state.get("answers"))
+    if not state.get("completed") or unanswered_indices(answers):
+        return empty
+
+    scores = state.get("scores")
+    if not isinstance(scores, dict):
+        scores = score_bfi44(answers)
+    if not isinstance(scores, dict):
+        return empty
+
+    values = scores.get("norm_0_to_1") or {}
+
+    result: dict[str, str] = {}
+    for k in TRAIT_KEYS:
+        val = values.get(k)
+        result[k] = f"{float(val):.2f}" if isinstance(val, (int, float)) else placeholder
+    return result
+
+
 def questionnaire_file_path(user_key: str) -> Path:
     return user_dir(user_key) / "questionnaire.json"
 
@@ -109,11 +182,18 @@ def load_questionnaire_state(user_key: str) -> Optional[dict]:
     if not isinstance(answers, list):
         answers = []
 
+    clean_answers = pad_ratings(answers)
+    completed = bool(raw.get("completed", False)) and not unanswered_indices(clean_answers)
+    scores = raw.get("scores") if completed else None
+    if completed and not isinstance(scores, dict):
+        scores = score_bfi44(clean_answers)
+
     state = {
         "key": key,
         "language": "zh" if str(raw.get("language") or "").strip().lower().startswith("zh") else "en",
-        "answers": [choice_to_rating(a) for a in answers],
-        "completed": bool(raw.get("completed", False)),
+        "answers": clean_answers,
+        "scores": scores,
+        "completed": completed,
         "updated_at": str(raw.get("updated_at") or ""),
     }
     QUESTIONNAIRE_STATES[key] = state
@@ -128,12 +208,16 @@ def save_questionnaire_state(
 ) -> dict:
     key = normalize_user_key(user_key)
     norm_lang = "zh" if str(language or "").strip().lower().startswith("zh") else "en"
-    clean_answers = [choice_to_rating(a) for a in answers]
+    clean_answers = pad_ratings(answers)
+    is_done = bool(completed) and not unanswered_indices(clean_answers)
+    scores = score_bfi44(clean_answers) if is_done else None
+
     state = {
         "key": key,
         "language": norm_lang,
         "answers": clean_answers,
-        "completed": bool(completed),
+        "scores": scores,
+        "completed": is_done,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     QUESTIONNAIRE_STATES[key] = state

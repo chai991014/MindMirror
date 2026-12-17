@@ -13,6 +13,7 @@ from phase2.services.questionnaire_store import (
     QUESTIONNAIRE_STATES,
     choices_for_lang,
     clear_questionnaire_state,
+    get_ocean_display_map,
     load_questionnaire_state,
     pad_ratings,
     questions_for_lang,
@@ -192,7 +193,18 @@ def build_admin_user_rows() -> list[list[str]]:
             else ("In Progress" if q_state else "Not Started")
         )
         turns_count = len(get_or_load_key_history(k))
-        rows.append([k, lang, q_status, str(turns_count)])
+        ocean = get_ocean_display_map(q_state)
+        rows.append([
+            k,
+            lang,
+            q_status,
+            ocean["O"],
+            ocean["C"],
+            ocean["E"],
+            ocean["A"],
+            ocean["N"],
+            str(turns_count),
+        ])
     return rows
 
 
@@ -206,6 +218,40 @@ def admin_refresh_updates(preferred_key: Optional[str] = None):
     )
 
 
+def admin_view_profile(target_key: Optional[str]) -> str:
+    key = normalize_user_key(target_key)
+    if not key:
+        return "Select a participant key to view its profile."
+
+    q_state = load_questionnaire_state(key)
+    lang = get_key_language(k := key, default="en")
+    completed = bool(q_state and q_state.get("completed"))
+    q_status = "Completed" if completed else ("In Progress" if q_state else "Not Started")
+    turns_count = len(get_or_load_key_history(key))
+    ocean = get_ocean_display_map(q_state)
+
+    meta_path = _user_meta_file_path(key)
+    created_at = "-"
+    if meta_path.exists():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(meta, dict) and meta.get("created_at"):
+                created_at = str(meta["created_at"])
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    lines = [
+        f"### Profile — `{key}`",
+        f"- **Created At:** `{created_at}`",
+        f"- **Language:** `{lang}`",
+        f"- **BFI-44 Status:** `{q_status}`",
+        f"- **Conversation Turns:** `{turns_count}`",
+        f"- **OCEAN (0–1):** O=`{ocean['O']}`, C=`{ocean['C']}`, "
+        f"E=`{ocean['E']}`, A=`{ocean['A']}`, N=`{ocean['N']}`",
+    ]
+    return "\n".join(lines)
+
+
 def admin_view_questionnaire(target_key: Optional[str]) -> str:
     key = normalize_user_key(target_key)
     if not key:
@@ -216,17 +262,12 @@ def admin_view_questionnaire(target_key: Optional[str]) -> str:
         return f"### Questionnaire — `{key}`\nNo questionnaire record found for this key."
 
     lang = q_state.get("language") or "en"
-    completed = bool(q_state.get("completed"))
     ratings = pad_ratings(q_state.get("answers"))
     qs = questions_for_lang(lang)
     choices = choices_for_lang(lang)
 
-    lines = [
-        f"### Questionnaire — `{key}`",
-        f"- **Language:** `{lang}`",
-        f"- **Status:** `{'Completed' if completed else 'Incomplete'}`",
-        "",
-    ]
+    lines = []
+
     for i in range(NUM_QUESTIONS):
         val = ratings[i]
         label_str = choices[val - 1] if isinstance(val, int) and 1 <= val <= 5 else "Unanswered"
@@ -252,8 +293,9 @@ def admin_view_history(target_key: Optional[str]) -> str:
     return "\n\n".join(lines)
 
 
-def admin_load_key_details(target_key: Optional[str]) -> tuple[str, str]:
+def admin_load_key_details(target_key: Optional[str]) -> tuple[str, str, str]:
     return (
+        admin_view_profile(target_key),
         admin_view_questionnaire(target_key),
         admin_view_history(target_key),
     )
@@ -263,12 +305,13 @@ def admin_refresh_console(current_target_key: Optional[str]):
     preferred = normalize_user_key(current_target_key) or None
     rows, dd_upd = admin_refresh_updates(preferred_key=preferred)
     selected_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
-    q_md, hist_md = admin_load_key_details(selected_key)
-    status_msg = "Refreshed registered keys, questionnaires, and conversation history."
+    profile_md, q_md, hist_md = admin_load_key_details(selected_key)
+    status_msg = "Refreshed registered keys, profiles, BFI-44 responses, and conversation history."
     return (
         rows,
         dd_upd,
         status_msg,
+        profile_md,
         q_md,
         hist_md,
     )
@@ -279,12 +322,13 @@ def admin_add_user_key(new_raw_key: Optional[str], current_target_key: Optional[
     preferred = key if ok else normalize_user_key(current_target_key) or None
     rows, dd_upd = admin_refresh_updates(preferred_key=preferred)
     selected_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
-    q_md, hist_md = admin_load_key_details(selected_key)
+    profile_md, q_md, hist_md = admin_load_key_details(selected_key)
     next_box_val = "" if ok else (new_raw_key or "")
     return (
         rows,
         dd_upd,
         msg,
+        profile_md,
         q_md,
         hist_md,
         next_box_val,
@@ -301,16 +345,18 @@ def admin_reset_key(target_key: Optional[str]):
             "Select a participant key to reset.",
             "No key selected.",
             "No key selected.",
+            "No key selected.",
         )
 
     reset_user_key_data(key)
     rows, dd_upd = admin_refresh_updates(preferred_key=key)
     next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
-    q_md, hist_md = admin_load_key_details(next_key)
+    profile_md, q_md, hist_md = admin_load_key_details(next_key)
     return (
         rows,
         dd_upd,
         f"Questionnaire, conversation history, and active lease for key **`{key}`** have been reset.",
+        profile_md,
         q_md,
         hist_md,
     )
@@ -326,16 +372,18 @@ def admin_delete_user(target_key: Optional[str]):
             "Select a participant key to delete.",
             "No key selected.",
             "No key selected.",
+            "No key selected.",
         )
 
     _ok, _norm_key, msg = delete_user_key(key)
     rows, dd_upd = admin_refresh_updates()
     next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
-    q_md, hist_md = admin_load_key_details(next_key)
+    profile_md, q_md, hist_md = admin_load_key_details(next_key)
     return (
         rows,
         dd_upd,
         msg,
+        profile_md,
         q_md,
         hist_md,
     )

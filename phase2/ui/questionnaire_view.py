@@ -17,6 +17,19 @@ from phase2.services.questionnaire_store import (
 from phase2.services.session_manager import normalize_user_key
 
 
+def _build_q_header_md(lang: str) -> str:
+    is_zh = str(lang or "").strip().lower().startswith("zh")
+    if is_zh:
+        return (
+            "## 对话前问卷（BFI-44）\n"
+            "请根据以下描述与你符合的程度，选择 **1** 到 **5** 的评分。"
+        )
+    return (
+        "## Pre-Chat Self-Check (BFI-44)\n"
+        "Select a rating from **1** to **5** for each statement below based on how well it describes you in general."
+    )
+
+
 def build_questionnaire_status(lang: str, ratings: list[Optional[int]], extra_note: str = "") -> str:
     missing = unanswered_indices(ratings)
     is_zh = str(lang or "").strip().lower().startswith("zh")
@@ -58,6 +71,8 @@ def open_questionnaire_updates(
         for i in range(NUM_QUESTIONS)
     ]
 
+    header_update = gr.update(value=_build_q_header_md(norm_lang))
+
     return (
         gr.update(value=norm_lang, interactive=False),
         gr.update(value=selected_key, interactive=False),
@@ -67,6 +82,7 @@ def open_questionnaire_updates(
         gr.update(visible=False),  # admin_panel
         gr.update(visible=False),  # main_ui
         gr.update(visible=False),  # expired_panel
+        header_update,
         status_md,
         gr.update(value="", visible=False),
         *q_updates,
@@ -85,10 +101,7 @@ def save_questionnaire_progress(raw_user_key: str, lang_val: str, *answers):
 
 def build_questionnaire_panel():
     with gr.Column(visible=False) as questionnaire_panel:
-        gr.Markdown(
-            "## Pre-Session Questionnaire\n"
-            "Select a rating from **1** to **5** for each statement below."
-        )
+        q_header_md = gr.Markdown(_build_q_header_md("en"))
 
         q_status_md = gr.Markdown("")
 
@@ -109,6 +122,7 @@ def build_questionnaire_panel():
 
     return {
         "questionnaire_panel": questionnaire_panel,
+        "q_header_md": q_header_md,
         "q_status_md": q_status_md,
         "q_boxes": q_boxes,
         "submit_q_btn": submit_q_btn,

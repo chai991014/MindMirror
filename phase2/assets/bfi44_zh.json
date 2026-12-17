@@ -1,0 +1,266 @@
+[
+  {
+    "id": 1,
+    "trait": "E",
+    "reverse": false,
+    "text": "你很健谈，话很多。"
+  },
+  {
+    "id": 2,
+    "trait": "A",
+    "reverse": true,
+    "text": "你容易挑剔别人／容易注意到别人的缺点。"
+  },
+  {
+    "id": 3,
+    "trait": "C",
+    "reverse": false,
+    "text": "你做事认真周到、有始有终。"
+  },
+  {
+    "id": 4,
+    "trait": "N",
+    "reverse": false,
+    "text": "你容易感到沮丧、情绪低落。"
+  },
+  {
+    "id": 5,
+    "trait": "O",
+    "reverse": false,
+    "text": "你富有独创性，常有新点子。"
+  },
+  {
+    "id": 6,
+    "trait": "E",
+    "reverse": true,
+    "text": "你比较内敛，习惯把想法藏在心里。"
+  },
+  {
+    "id": 7,
+    "trait": "A",
+    "reverse": false,
+    "text": "你乐于助人，不自私。"
+  },
+  {
+    "id": 8,
+    "trait": "C",
+    "reverse": true,
+    "text": "你有时会有点粗心大意。"
+  },
+  {
+    "id": 9,
+    "trait": "N",
+    "reverse": true,
+    "text": "你放松随和，能很好地应对压力。"
+  },
+  {
+    "id": 10,
+    "trait": "O",
+    "reverse": false,
+    "text": "你对许多不同的事物都充满好奇心。"
+  },
+  {
+    "id": 11,
+    "trait": "E",
+    "reverse": false,
+    "text": "你精力充沛，充满活力。"
+  },
+  {
+    "id": 12,
+    "trait": "A",
+    "reverse": true,
+    "text": "你容易与人发生争执。"
+  },
+  {
+    "id": 13,
+    "trait": "C",
+    "reverse": false,
+    "text": "你做事可靠、勤奋踏实。"
+  },
+  {
+    "id": 14,
+    "trait": "N",
+    "reverse": false,
+    "text": "你有时容易紧张，不总是那么轻松随和。"
+  },
+  {
+    "id": 15,
+    "trait": "O",
+    "reverse": false,
+    "text": "你聪明敏锐，爱深入思考。"
+  },
+  {
+    "id": 16,
+    "trait": "E",
+    "reverse": false,
+    "text": "你能带动气氛，让事情变得有趣。"
+  },
+  {
+    "id": 17,
+    "trait": "A",
+    "reverse": false,
+    "text": "你宽容大度，容易原谅别人。"
+  },
+  {
+    "id": 18,
+    "trait": "C",
+    "reverse": true,
+    "text": "你缺乏条理性，不太善于整理安排。"
+  },
+  {
+    "id": 19,
+    "trait": "N",
+    "reverse": false,
+    "text": "你容易担忧很多事情。"
+  },
+  {
+    "id": 20,
+    "trait": "O",
+    "reverse": false,
+    "text": "你的想象力丰富而活跃。"
+  },
+  {
+    "id": 21,
+    "trait": "E",
+    "reverse": true,
+    "text": "你性格比较文静，话不多。"
+  },
+  {
+    "id": 22,
+    "trait": "A",
+    "reverse": false,
+    "text": "你通常愿意信任他人。"
+  },
+  {
+    "id": 23,
+    "trait": "C",
+    "reverse": true,
+    "text": "你容易犯懒。"
+  },
+  {
+    "id": 24,
+    "trait": "N",
+    "reverse": true,
+    "text": "你情绪稳定，不容易心烦意乱。"
+  },
+  {
+    "id": 25,
+    "trait": "O",
+    "reverse": false,
+    "text": "你富有创造力与创新精神。"
+  },
+  {
+    "id": 26,
+    "trait": "E",
+    "reverse": false,
+    "text": "你自信果断，个性鲜明。"
+  },
+  {
+    "id": 27,
+    "trait": "A",
+    "reverse": true,
+    "text": "你有时对人冷淡、有距离感。"
+  },
+  {
+    "id": 28,
+    "trait": "C",
+    "reverse": false,
+    "text": "你会坚持把事情做完为止。"
+  },
+  {
+    "id": 29,
+    "trait": "N",
+    "reverse": false,
+    "text": "你有时情绪容易波动。"
+  },
+  {
+    "id": 30,
+    "trait": "O",
+    "reverse": false,
+    "text": "你喜欢艺术和创意相关的体验。"
+  },
+  {
+    "id": 31,
+    "trait": "E",
+    "reverse": true,
+    "text": "你有点害羞、放不开。"
+  },
+  {
+    "id": 32,
+    "trait": "A",
+    "reverse": false,
+    "text": "你对几乎所有人都友善且体贴。"
+  },
+  {
+    "id": 33,
+    "trait": "C",
+    "reverse": false,
+    "text": "你做事高效又细心。"
+  },
+  {
+    "id": 34,
+    "trait": "N",
+    "reverse": true,
+    "text": "你面对困难时能保持冷静。"
+  },
+  {
+    "id": 35,
+    "trait": "O",
+    "reverse": true,
+    "text": "你喜欢规律、按部就班的工作。"
+  },
+  {
+    "id": 36,
+    "trait": "E",
+    "reverse": false,
+    "text": "你外向开朗，喜欢与人相处。"
+  },
+  {
+    "id": 37,
+    "trait": "A",
+    "reverse": true,
+    "text": "你有时对人不太礼貌。"
+  },
+  {
+    "id": 38,
+    "trait": "C",
+    "reverse": false,
+    "text": "你会制定计划并坚持执行。"
+  },
+  {
+    "id": 39,
+    "trait": "N",
+    "reverse": false,
+    "text": "你很容易紧张。"
+  },
+  {
+    "id": 40,
+    "trait": "O",
+    "reverse": false,
+    "text": "你喜欢思考并探索各种想法。"
+  },
+  {
+    "id": 41,
+    "trait": "O",
+    "reverse": true,
+    "text": "你对艺术类事物（如戏剧、音乐）不太感兴趣。"
+  },
+  {
+    "id": 42,
+    "trait": "A",
+    "reverse": false,
+    "text": "你乐于合作，容易与人配合。"
+  },
+  {
+    "id": 43,
+    "trait": "C",
+    "reverse": true,
+    "text": "你容易分心，难以集中注意力。"
+  },
+  {
+    "id": 44,
+    "trait": "O",
+    "reverse": false,
+    "text": "你对艺术、音乐和书籍颇有了解。"
+  }
+]

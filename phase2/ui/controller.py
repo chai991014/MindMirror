@@ -34,7 +34,7 @@ def continue_with_key(raw_user_key: str):
     selected_key = normalize_user_key(raw_user_key)
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
     no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
-    no_admin_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip())
+    no_admin_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
 
     if not selected_key:
         err_msg = "Error: Please enter a key code before continuing."
@@ -48,6 +48,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.skip(),
+            gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
@@ -57,7 +58,7 @@ def continue_with_key(raw_user_key: str):
     if is_admin_key(selected_key):
         rows, dd_upd = admin_refresh_updates()
         first_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
-        q_md, hist_md = admin_load_key_details(first_key)
+        profile_md, q_md, hist_md = admin_load_key_details(first_key)
         return (
             gr.skip(),
             gr.update(value=get_admin_key(), interactive=False),
@@ -67,12 +68,14 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=True),   # admin_panel
             gr.update(visible=False),  # main_ui
             gr.update(visible=False),  # expired_panel
-            gr.skip(),
+            gr.skip(),                 # q_header_md
+            gr.skip(),                 # q_status_md
             gr.update(value="", visible=False),
             *no_conv_skip,
             *no_q_skip,
             rows,
             dd_upd,
+            profile_md,
             q_md,
             hist_md,
         )
@@ -88,6 +91,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.skip(),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
@@ -111,6 +115,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.skip(),
+            gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
@@ -130,7 +135,8 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),  # admin_panel
             gr.update(visible=False),  # main_ui
             gr.update(visible=False),  # expired_panel
-            gr.skip(),
+            gr.skip(),                 # q_header_md
+            gr.skip(),                 # q_status_md
             gr.update(value="", visible=False),
             *no_conv_skip,
             *no_q_skip,
@@ -150,6 +156,7 @@ def continue_with_key(raw_user_key: str):
             conv[5],
             conv[6],
             conv[7],
+            gr.skip(),
             gr.skip(),
             conv[12],
             conv[11],
@@ -179,8 +186,9 @@ def continue_with_key(raw_user_key: str):
         q_ui[7],
         q_ui[8],
         q_ui[9],
+        q_ui[10],
         *no_conv_skip,
-        *q_ui[10:],
+        *q_ui[11:],
         *no_admin_skip,
     )
 
@@ -203,6 +211,7 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.skip(),
+            gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_q_skip,
         )
@@ -223,7 +232,8 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
         q_ui[7],
         q_ui[8],
         q_ui[9],
-        *q_ui[10:],
+        q_ui[10],
+        *q_ui[11:],
     )
 
 

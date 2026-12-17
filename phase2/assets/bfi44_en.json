@@ -1,0 +1,266 @@
+[
+  {
+    "id": 1,
+    "trait": "E",
+    "reverse": false,
+    "text": "You talk a lot."
+  },
+  {
+    "id": 2,
+    "trait": "A",
+    "reverse": true,
+    "text": "You tend to notice other people's weak points."
+  },
+  {
+    "id": 3,
+    "trait": "C",
+    "reverse": false,
+    "text": "You do things carefully and completely."
+  },
+  {
+    "id": 4,
+    "trait": "N",
+    "reverse": false,
+    "text": "You are often sad or depressed."
+  },
+  {
+    "id": 5,
+    "trait": "O",
+    "reverse": false,
+    "text": "You are original and come up with new ideas."
+  },
+  {
+    "id": 6,
+    "trait": "E",
+    "reverse": true,
+    "text": "You keep your thoughts to yourself."
+  },
+  {
+    "id": 7,
+    "trait": "A",
+    "reverse": false,
+    "text": "You are helpful and unselfish with others."
+  },
+  {
+    "id": 8,
+    "trait": "C",
+    "reverse": true,
+    "text": "You can be somewhat careless."
+  },
+  {
+    "id": 9,
+    "trait": "N",
+    "reverse": true,
+    "text": "You are relaxed and handle stress well."
+  },
+  {
+    "id": 10,
+    "trait": "O",
+    "reverse": false,
+    "text": "You are curious about many different things."
+  },
+  {
+    "id": 11,
+    "trait": "E",
+    "reverse": false,
+    "text": "You have a lot of energy."
+  },
+  {
+    "id": 12,
+    "trait": "A",
+    "reverse": true,
+    "text": "You start arguments with others."
+  },
+  {
+    "id": 13,
+    "trait": "C",
+    "reverse": false,
+    "text": "You are a reliable, hard worker."
+  },
+  {
+    "id": 14,
+    "trait": "N",
+    "reverse": false,
+    "text": "You can be tense; you are not always easygoing."
+  },
+  {
+    "id": 15,
+    "trait": "O",
+    "reverse": false,
+    "text": "You are clever and think deeply."
+  },
+  {
+    "id": 16,
+    "trait": "E",
+    "reverse": false,
+    "text": "You make things exciting."
+  },
+  {
+    "id": 17,
+    "trait": "A",
+    "reverse": false,
+    "text": "You forgive others easily."
+  },
+  {
+    "id": 18,
+    "trait": "C",
+    "reverse": true,
+    "text": "You are not very organized."
+  },
+  {
+    "id": 19,
+    "trait": "N",
+    "reverse": false,
+    "text": "You worry a lot."
+  },
+  {
+    "id": 20,
+    "trait": "O",
+    "reverse": false,
+    "text": "You have an active imagination."
+  },
+  {
+    "id": 21,
+    "trait": "E",
+    "reverse": true,
+    "text": "You tend to be quiet."
+  },
+  {
+    "id": 22,
+    "trait": "A",
+    "reverse": false,
+    "text": "You usually trust people."
+  },
+  {
+    "id": 23,
+    "trait": "C",
+    "reverse": true,
+    "text": "You tend to be lazy."
+  },
+  {
+    "id": 24,
+    "trait": "N",
+    "reverse": true,
+    "text": "You don't get upset easily; you are emotionally steady."
+  },
+  {
+    "id": 25,
+    "trait": "O",
+    "reverse": false,
+    "text": "You are creative and inventive."
+  },
+  {
+    "id": 26,
+    "trait": "E",
+    "reverse": false,
+    "text": "You have a strong, confident personality."
+  },
+  {
+    "id": 27,
+    "trait": "A",
+    "reverse": true,
+    "text": "You can be cold and distant with others."
+  },
+  {
+    "id": 28,
+    "trait": "C",
+    "reverse": false,
+    "text": "You keep working until things are done."
+  },
+  {
+    "id": 29,
+    "trait": "N",
+    "reverse": false,
+    "text": "You can be moody."
+  },
+  {
+    "id": 30,
+    "trait": "O",
+    "reverse": false,
+    "text": "You like artistic and creative experiences."
+  },
+  {
+    "id": 31,
+    "trait": "E",
+    "reverse": true,
+    "text": "You are somewhat shy."
+  },
+  {
+    "id": 32,
+    "trait": "A",
+    "reverse": false,
+    "text": "You are kind and considerate to almost everyone."
+  },
+  {
+    "id": 33,
+    "trait": "C",
+    "reverse": false,
+    "text": "You do things quickly and carefully."
+  },
+  {
+    "id": 34,
+    "trait": "N",
+    "reverse": true,
+    "text": "You stay calm in difficult situations."
+  },
+  {
+    "id": 35,
+    "trait": "O",
+    "reverse": true,
+    "text": "You prefer work that is routine and predictable."
+  },
+  {
+    "id": 36,
+    "trait": "E",
+    "reverse": false,
+    "text": "You are outgoing and like to be with people."
+  },
+  {
+    "id": 37,
+    "trait": "A",
+    "reverse": true,
+    "text": "You are sometimes rude to others."
+  },
+  {
+    "id": 38,
+    "trait": "C",
+    "reverse": false,
+    "text": "You make plans and stick to them."
+  },
+  {
+    "id": 39,
+    "trait": "N",
+    "reverse": false,
+    "text": "You get nervous easily."
+  },
+  {
+    "id": 40,
+    "trait": "O",
+    "reverse": false,
+    "text": "You like to think and play with ideas."
+  },
+  {
+    "id": 41,
+    "trait": "O",
+    "reverse": true,
+    "text": "You don't like artistic things (such as plays or music)."
+  },
+  {
+    "id": 42,
+    "trait": "A",
+    "reverse": false,
+    "text": "You like to cooperate and get along well with others."
+  },
+  {
+    "id": 43,
+    "trait": "C",
+    "reverse": true,
+    "text": "You have trouble paying attention."
+  },
+  {
+    "id": 44,
+    "trait": "O",
+    "reverse": false,
+    "text": "You know a lot about art, music, and books."
+  }
+]

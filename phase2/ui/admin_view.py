@@ -35,8 +35,8 @@ def build_admin_panel():
                 )
 
         admin_users_table = gr.Dataframe(
-            headers=["Key", "Language", "Questionnaire", "History Turns"],
-            datatype=["str", "str", "str", "str"],
+            headers=["Key", "Language", "BFI-44 Progress", "O", "C", "E", "A", "N", "History Turns"],
+            datatype="str",
             value=[],
             interactive=False,
             label="Registered Keys",
@@ -63,7 +63,9 @@ def build_admin_panel():
         admin_status_md = gr.Markdown("")
 
         with gr.Tabs():
-            with gr.Tab("Questionnaire"):
+            with gr.Tab("Profile"):
+                admin_profile_md = gr.Markdown("")
+            with gr.Tab("BFI-44"):
                 admin_q_md = gr.Markdown("")
             with gr.Tab("Conversation History"):
                 admin_hist_md = gr.Markdown("")
@@ -79,6 +81,7 @@ def build_admin_panel():
         "admin_reset_key_btn": admin_reset_key_btn,
         "admin_delete_key_btn": admin_delete_key_btn,
         "admin_status_md": admin_status_md,
+        "admin_profile_md": admin_profile_md,
         "admin_q_md": admin_q_md,
         "admin_hist_md": admin_hist_md,
     }
