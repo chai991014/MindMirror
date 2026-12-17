@@ -7,14 +7,16 @@ import numpy as np
 from fastrtc import AsyncStreamHandler, WebRTC
 from google.genai import types
 from websockets.exceptions import ConnectionClosed
-from collections import deque
 
+from phase2.core.audio_capture import TurnAudioCapture
+from phase2.core.audio_utils import (
+    float32_to_pcm16_16k_bytes,
+    normalize_mono_float32,
+    sanitize_pcm16_bytes,
+)
 from phase2.core.dialogue_engine import (
     LiveAudioEngine,
-    _sanitize_pcm16_bytes,
     build_turn_instruction,
-    normalize_mono_float32,
-    float32_to_pcm16_16k_bytes,
 )
 from phase2.core.prompt import (
     TAT_STAGES,
@@ -54,16 +56,6 @@ MAX_CONCURRENT_SESSIONS = 3
 ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
 ACTIVE_HANDLERS_LOCK = asyncio.Lock()
 
-PRE_ROLL_BYTES = 9600
-DYNAMIC_RMS_MIN = 0.006
-DYNAMIC_RMS_MAX = 0.035
-DYNAMIC_RMS_INIT = 0.012
-DYNAMIC_RMS_MARGIN = 1.35
-DYNAMIC_RMS_ALPHA_NOISE = 0.03
-DYNAMIC_RMS_ALPHA_SPEECH = 0.02
-STUCK_FRAME_RMS_REPEAT_LIMIT = 8
-SPEECH_HOLD_SEC = 2.5
-
 
 def to_24k_1xN_float32(pcm_int16: np.ndarray) -> np.ndarray:
     arr = normalize_mono_float32(pcm_int16)
@@ -97,18 +89,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._user_buf: list[str] = []
         self._bot_buf: list[str] = []
         self._rx_frame_count = 0
-        self._pcm_send_buf = bytearray()
-        self._pre_roll_buf: deque[bytes] = deque()
-        self._pre_roll_bytes: int = 0
-        self._turn_audio_buf = bytearray()
-        self._in_speech: bool = False
-        self._speech_start_ts: Optional[float] = None
-        self._last_speech_ts = 0.0
         self._utterance_end_ts: Optional[float] = None
-        self._flushed_this_pause = False
-        self._recent_rms: list[tuple[float, float]] = []
-        self._noise_band: Optional[tuple[float, float]] = None
-        self._osc_hold_sec: float = SPEECH_HOLD_SEC
         self._bot_audio_playing_until: float = 0.0
         self._bot_turn_active: bool = False
         self._suppress_bot_audio = False
@@ -120,6 +101,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._nudge_task: Optional[asyncio.Task] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._current_turn_is_nudge = False
+        self._capture = TurnAudioCapture()
 
     def copy(self) -> "LiveGeminiStreamHandler":
         return LiveGeminiStreamHandler(
@@ -213,6 +195,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._loop = asyncio.get_running_loop()
             self._last_activity_ts = time.monotonic()
             self._pending_nudge_attempt = None
+            self._capture.reset_for_new_session()
             self._session_cm = self._engine.connect(system_instruction=instruction)
             self._session = await self._session_cm.__aenter__()
             self._recv_task = asyncio.create_task(self._receive_loop())
@@ -237,59 +220,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                     ),
                     turn_complete=True,
                 )
-
-    def _eval_dynamic_rms_gate(self, frame_rms: float) -> tuple[bool, float]:
-        thresh = getattr(self, "_dyn_rms_thresh", DYNAMIC_RMS_INIT)
-        thresh = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX, thresh))
-
-        prev_rms = getattr(self, "_prev_gate_rms", None)
-        repeat_count = getattr(self, "_same_rms_count", 0)
-        if prev_rms is not None and abs(frame_rms - prev_rms) < 1e-7:
-            repeat_count += 1
-        else:
-            repeat_count = 0
-        self._prev_gate_rms = frame_rms
-        self._same_rms_count = repeat_count
-        self._is_stuck_repeat = repeat_count >= STUCK_FRAME_RMS_REPEAT_LIMIT
-
-        if self._is_stuck_repeat:
-            return False, thresh
-
-        is_speech = frame_rms >= thresh
-
-        if not is_speech:
-            est_floor = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX * 0.7, frame_rms))
-            target = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX, est_floor * DYNAMIC_RMS_MARGIN))
-            thresh = (1.0 - DYNAMIC_RMS_ALPHA_NOISE) * thresh + DYNAMIC_RMS_ALPHA_NOISE * target
-        else:
-            baseline = max(DYNAMIC_RMS_MIN, min(thresh, DYNAMIC_RMS_INIT))
-            thresh = (1.0 - DYNAMIC_RMS_ALPHA_SPEECH) * thresh + DYNAMIC_RMS_ALPHA_SPEECH * baseline
-
-        thresh = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX, thresh))
-        self._dyn_rms_thresh = thresh
-        return is_speech, thresh
-
-    def _push_pre_roll(self, pcm_16k: bytes) -> None:
-        if not pcm_16k:
-            return
-        self._pre_roll_buf.append(pcm_16k)
-        self._pre_roll_bytes += len(pcm_16k)
-        while self._pre_roll_bytes > PRE_ROLL_BYTES and self._pre_roll_buf:
-            evicted = self._pre_roll_buf.popleft()
-            self._pre_roll_bytes -= len(evicted)
-
-    def _begin_turn_audio(self, include_pre_roll: bool = True) -> None:
-        self._turn_audio_buf.clear()
-        if include_pre_roll and self._pre_roll_buf:
-            self._turn_audio_buf.extend(b"".join(self._pre_roll_buf))
-            self._pre_roll_buf.clear()
-            self._pre_roll_bytes = 0
-
-    def _clear_turn_audio(self) -> None:
-        self._turn_audio_buf.clear()
-        self._pre_roll_buf.clear()
-        self._pre_roll_bytes = 0
-        self._in_speech = False
 
     async def start_up(self) -> None:
         try:
@@ -336,7 +266,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 if inline_data and getattr(inline_data, "data", None):
                                     if self._suppress_bot_audio:
                                         continue
-                                    clean = _sanitize_pcm16_bytes(inline_data.data)
+                                    clean = sanitize_pcm16_bytes(inline_data.data)
                                     if clean:
                                         if self._utterance_end_ts is not None:
                                             self._utterance_end_ts = None
@@ -353,6 +283,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         if getattr(server_content, "turn_complete", False):
                             if self._utterance_end_ts is not None:
                                 self._utterance_end_ts = None
+                            self._capture.clear_utterance_end()
                             self._bot_turn_active = False
                             self._suppress_bot_audio = False
                             done_ts = max(self._bot_audio_playing_until, time.monotonic() + 0.50)
@@ -369,8 +300,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                             is_nudge = self._current_turn_is_nudge
                             self._current_turn_is_nudge = False
 
-                            turn_pcm_bytes = bytes(self._turn_audio_buf)
-                            self._clear_turn_audio()
+                            turn_pcm_bytes = self._capture.take_turn_pcm_and_reset()
 
                             if is_greeting:
                                 turn_type = "greeting"
@@ -396,7 +326,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                         turn_id,
                                         turn_pcm_bytes,
                                         16000,
-                                        self._osc_hold_sec,
+                                        self._capture.hold_sec,
                                     )
                                 append_turn_log(
                                     session_key=self._session_key,
@@ -469,7 +399,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 if is_bot_audio_playing(self._session_key, now_ts):
                     self._last_activity_ts = now_ts
                     continue
-                if self._in_speech or self._bot_turn_active or not self._out_queue.empty():
+                if self._capture.in_speech or self._bot_turn_active or not self._out_queue.empty():
                     continue
 
                 if self._silence_nudges_sent >= MAX_SILENCE_NUDGES:
@@ -529,14 +459,13 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         if not pcm_16k:
             return
 
-        if frame_rms <= 1e-6 and not self._in_speech:
+        if frame_rms <= 1e-6 and not self._capture.in_speech:
             return
 
         self._rx_frame_count += 1
 
         now = time.monotonic()
-        hold_sec = getattr(self, "_osc_hold_sec", SPEECH_HOLD_SEC)
-        user_actively_speaking, active_thresh = self._eval_dynamic_rms_gate(frame_rms)
+        user_actively_speaking, active_thresh = self._capture.eval_rms_gate(frame_rms)
 
         still_playing = (
             self._bot_turn_active
@@ -555,60 +484,51 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._pending_nudge_attempt = None
             self._last_activity_ts = now
             touch_key_lease(self._session_key, self._client_session_id)
-            if not self._in_speech:
-                self._in_speech = True
-                self._speech_start_ts = now
+            if not self._capture.in_speech:
                 self._utterance_end_ts = None
-                self._flushed_this_pause = False
                 self._suppress_bot_audio = False
-                if not self._turn_audio_buf:
-                    self._begin_turn_audio(include_pre_roll=True)
+                self._capture.begin_turn(
+                    now=now,
+                    include_pre_roll=not bool(self._capture.turn_audio_buf),
+                )
                 while not self._out_queue.empty():
                     try:
                         self._out_queue.get_nowait()
                     except asyncio.QueueEmpty:
                         break
-            self._last_speech_ts = now
-            self._pcm_send_buf.extend(pcm_16k)
-            self._turn_audio_buf.extend(pcm_16k)
-        elif self._in_speech:
-            if frame_rms >= active_thresh and not getattr(self, "_is_stuck_repeat", False):
-                self._last_speech_ts = now
-            self._pcm_send_buf.extend(pcm_16k)
-            self._turn_audio_buf.extend(pcm_16k)
-            settled_long_enough = (now - self._last_speech_ts) >= hold_sec
-            if settled_long_enough:
-                self._in_speech = False
-                self._speech_start_ts = None
+            self._capture.append_active(pcm_16k, now=now)
+        elif self._capture.in_speech:
+            flush_bytes = self._capture.handle_pause(
+                pcm_16k=pcm_16k,
+                frame_rms=frame_rms,
+                active_thresh=active_thresh,
+                now=now,
+            )
+            if not self._capture.in_speech:
                 if self._utterance_end_ts is None:
                     self._utterance_end_ts = now
-                if not self._flushed_this_pause:
-                    self._flushed_this_pause = True
-                    flush_bytes = bytes(self._pcm_send_buf)
-                    self._pcm_send_buf.clear()
-                    if flush_bytes:
-                        try:
-                            await self._session.send_realtime_input(
-                                audio=types.Blob(data=flush_bytes, mime_type="audio/pcm;rate=16000")
-                            )
-                        except ConnectionClosed as exc:
-                            print(f"[LIVE_STREAM] flush closed: {exc}", flush=True)
-                            self._session = None
-                    return
+                if flush_bytes:
+                    try:
+                        await self._session.send_realtime_input(
+                            audio=types.Blob(data=flush_bytes, mime_type="audio/pcm;rate=16000")
+                        )
+                    except ConnectionClosed as exc:
+                        print(f"[LIVE_STREAM] flush closed: {exc}", flush=True)
+                        self._session = None
+                return
         else:
-            self._push_pre_roll(pcm_16k)
+            self._capture.push_pre_roll(pcm_16k)
             if self._rx_frame_count % 50 == 0:
                 cur_rem = remaining_lease_sec(self._session_key, self._client_session_id)
                 print(
                     f"[VAD_IDLE] key={self._session_key} sid={self._client_session_id} "
-                    f"in_speech={self._in_speech} rms={frame_rms:.4f} thresh={active_thresh:.4f} "
+                    f"in_speech={self._capture.in_speech} rms={frame_rms:.4f} thresh={active_thresh:.4f} "
                     f"lease_rem={cur_rem}s",
                     flush=True,
                 )
 
-        if len(self._pcm_send_buf) >= 3200:
-            chunk = bytes(self._pcm_send_buf)
-            self._pcm_send_buf.clear()
+        chunk = self._capture.pop_send_chunk()
+        if chunk:
             try:
                 await self._session.send_realtime_input(
                     audio=types.Blob(data=chunk, mime_type="audio/pcm;rate=16000")

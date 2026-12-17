@@ -8,6 +8,11 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from phase2.core.audio_utils import (
+    float32_to_pcm16_16k_bytes,
+    normalize_mono_float32,
+    sanitize_pcm16_bytes as sanitize_pcm16_bytes,
+)
 from phase2.core.prompt import TAT_STAGES, build_initial_session_instruction
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -28,47 +33,6 @@ def create_live_client() -> genai.Client:
         api_key=api_key,
         http_options={"api_version": "v1beta"},
     )
-
-
-def normalize_mono_float32(samples: np.ndarray) -> np.ndarray:
-    raw = np.asarray(samples).squeeze()
-    if raw.size == 0:
-        return np.zeros((0,), dtype=np.float32)
-
-    if np.issubdtype(raw.dtype, np.integer):
-        info = np.iinfo(raw.dtype)
-        scale = float(max(abs(info.min), info.max))  # int16 -> 32768.0
-        arr = raw.astype(np.float32) / scale
-    else:
-        arr = raw.astype(np.float32)
-        peak = float(np.max(np.abs(arr)))
-        if peak > 1.5:
-            arr = arr / (32768.0 if peak <= 32768.0 else peak)
-
-    if arr.ndim > 1:
-        arr = arr.mean(axis=-1)
-    return np.clip(arr, -1.0, 1.0).astype(np.float32)
-
-
-def float32_to_pcm16_16k_bytes(samples: np.ndarray, src_sr: int) -> bytes:
-    arr = normalize_mono_float32(samples)
-    if arr.size == 0:
-        return b""
-
-    if src_sr != 16000:
-        duration = arr.shape[0] / float(src_sr)
-        dst_len = max(1, int(round(duration * 16000)))
-        x_old = np.linspace(0.0, duration, num=arr.shape[0], endpoint=False)
-        x_new = np.linspace(0.0, duration, num=dst_len, endpoint=False)
-        arr = np.interp(x_new, x_old, arr).astype(np.float32)
-
-    pcm16 = (np.clip(arr, -1.0, 1.0) * 32767.0).astype(np.int16)
-    return pcm16.tobytes()
-
-
-def _sanitize_pcm16_bytes(pcm_bytes: bytes) -> bytes:
-    even_len = len(pcm_bytes) - (len(pcm_bytes) % 2)
-    return pcm_bytes[:even_len] if even_len > 0 else b""
 
 
 def build_turn_instruction(
@@ -178,7 +142,7 @@ class LiveAudioEngine:
                 for part in model_turn.parts:
                     inline_data = getattr(part, "inline_data", None)
                     if inline_data and getattr(inline_data, "data", None):
-                        clean_chunk = _sanitize_pcm16_bytes(inline_data.data)
+                        clean_chunk = sanitize_pcm16_bytes(inline_data.data)
                         if clean_chunk:
                             yield {"type": "bot_audio_24k", "data": clean_chunk}
 
@@ -242,7 +206,7 @@ class LiveAudioEngine:
 
         user_text = "".join(user_parts).strip()
         bot_text = "".join(bot_parts).strip()
-        merged_pcm = _sanitize_pcm16_bytes(b"".join(bot_pcm_chunks))
+        merged_pcm = sanitize_pcm16_bytes(b"".join(bot_pcm_chunks))
 
         if not merged_pcm:
             return None, user_text, bot_text, f"No 24 kHz audio returned (rms={rms:.5f})."
