@@ -10,6 +10,8 @@ if str(REPO_ROOT) not in sys.path:
 os.environ.setdefault("MPLBACKEND", "Agg")
 
 from phase2.core.dialogue_engine import LiveAudioEngine
+from phase2.core.feature_extractor import get_feature_extractor
+from phase2.core.personality_engine import get_personality_engine
 from phase2.ui.main_view import build_ui
 
 try:
@@ -22,8 +24,19 @@ BASE_DIR = Path(__file__).resolve().parent
 CSS_PATH = BASE_DIR / "assets" / "app.css"
 
 
+def warmup_scoring_models() -> None:
+    engine = get_personality_engine()
+    extractor = get_feature_extractor()
+    print(
+        f"[SCORING_WARMUP] ready device={engine.device} models={list(engine.registry.keys())} "
+        f"text_model={extractor.model_name}",
+        flush=True,
+    )
+
+
 def main() -> None:
     custom_css = CSS_PATH.read_text(encoding="utf-8") if CSS_PATH.exists() else ""
+    warmup_scoring_models()
     engine = LiveAudioEngine()
     demo = build_ui(custom_css=custom_css, engine=engine)
     host = os.getenv("GRADIO_SERVER_NAME", "0.0.0.0")

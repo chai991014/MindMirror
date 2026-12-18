@@ -1,4 +1,6 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+import threading
 import time
 from typing import Optional
 import uuid
@@ -23,6 +25,8 @@ from phase2.core.dialogue_engine import (
     LiveAudioEngine,
     build_turn_instruction,
 )
+from phase2.core.feature_extractor import get_feature_extractor
+from phase2.core.personality_engine import PersonalityEngine
 from phase2.core.prompt import (
     TAT_STAGES,
     build_initial_session_instruction,
@@ -56,6 +60,46 @@ WebRTC.preprocess = _safe_webrtc_preprocess
 
 ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
 ACTIVE_HANDLERS_LOCK = asyncio.Lock()
+
+_SCORING_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mindmirror_score")
+_ENGINE_LOCK = threading.Lock()
+_PERSONALITY_ENGINE: Optional[PersonalityEngine] = None
+_SCORING_TASKS: set[asyncio.Task] = set()
+
+
+def _get_personality_engine() -> PersonalityEngine:
+    global _PERSONALITY_ENGINE
+    if _PERSONALITY_ENGINE is None:
+        with _ENGINE_LOCK:
+            if _PERSONALITY_ENGINE is None:
+                _PERSONALITY_ENGINE = PersonalityEngine()
+    return _PERSONALITY_ENGINE
+
+
+def _run_turn_scoring_sync(
+    audio_source: Optional[str | bytes],
+    transcript: str,
+) -> dict:
+    extractor = get_feature_extractor()
+    engine = _get_personality_engine()
+
+    u_a, u_l, t_feat_ms, duration_sec = extractor.extract(audio_source, transcript)
+    result = engine.predict(u_a, u_l)
+
+    t_total_ms = float(t_feat_ms) + float(result.t_inf_ms)
+    denom_ms = max(float(duration_sec) * 1000.0, 1e-6)
+    rtf = t_total_ms / denom_ms
+
+    return {
+        "predictions": result.predictions,
+        "latencies_ms": result.latencies_ms,
+        "t_feat_ms": round(float(t_feat_ms), 3),
+        "t_inf_ms": float(result.t_inf_ms),
+        "t_total_ms": round(t_total_ms, 3),
+        "rtf": round(float(rtf), 4),
+        "audio_duration_sec": round(float(duration_sec), 3),
+        "xai": result.xai,
+    }
 
 
 def get_active_draft_transcript(session_key: str, session_id: str) -> tuple[str, str, bool]:
@@ -135,6 +179,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._capture = TurnAudioCapture()
         self._user_speaking: bool = False
         self._user_rms_level: float = 0.0
+        self._last_scoring_result: Optional[dict] = None
 
     def copy(self) -> "LiveGeminiStreamHandler":
         return LiveGeminiStreamHandler(
@@ -271,6 +316,34 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             pass
         await self._ensure_session()
 
+    async def _score_turn_background(
+        self,
+        turn_id: int,
+        audio_source: Optional[str | bytes],
+        transcript: str,
+    ) -> None:
+        if self._closed:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+            payload = await loop.run_in_executor(
+                _SCORING_EXECUTOR,
+                _run_turn_scoring_sync,
+                audio_source,
+                transcript,
+            )
+            if self._closed:
+                return
+            payload["turn_id"] = turn_id
+            payload["session_key"] = self._session_key
+            payload["session_id"] = self._client_session_id
+            self._last_scoring_result = payload
+        except Exception as exc:
+            print(
+                f"[SCORING_BG] turn_id={turn_id} key={self._session_key} error={exc}",
+                flush=True,
+            )
+
     async def _receive_loop(self) -> None:
         try:
             while not self._closed and self._session is not None:
@@ -371,6 +444,16 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                         16000,
                                         self._capture.hold_sec,
                                     )
+                                    scoring_source = audio_path or turn_pcm_bytes
+                                    task = asyncio.create_task(
+                                        self._score_turn_background(
+                                            turn_id=turn_id,
+                                            audio_source=scoring_source,
+                                            transcript=u_text,
+                                        )
+                                    )
+                                    _SCORING_TASKS.add(task)
+                                    task.add_done_callback(_SCORING_TASKS.discard)
                                 append_turn_log(
                                     session_key=self._session_key,
                                     session_id=self._client_session_id,
@@ -612,6 +695,11 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._bot_turn_active = False
         self._bot_audio_playing_until = 0.0
         set_bot_playing_state(self._session_key, False)
+        pending_scoring = [t for t in _SCORING_TASKS if not t.done()]
+        for task in pending_scoring:
+            task.cancel()
+        if pending_scoring:
+            await asyncio.gather(*pending_scoring, return_exceptions=True)
         async with self._conn_lock:
             await self._close_session_locked()
         await self._unregister_active_handler()
