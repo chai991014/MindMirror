@@ -9,6 +9,7 @@ from typing import Optional
 
 import gradio as gr
 
+from phase1.utils import OCEAN_COLS
 from phase2.services.questionnaire_store import (
     NUM_QUESTIONS,
     QUESTIONNAIRE_STATES,
@@ -197,11 +198,7 @@ def build_admin_user_rows() -> list[list[str]]:
             f"{dot} {k}",
             lang,
             q_status,
-            ocean["O"],
-            ocean["C"],
-            ocean["E"],
-            ocean["A"],
-            ocean["N"],
+            *[ocean[trait] for trait in OCEAN_COLS],
             str(turns_count),
         ])
     return rows
@@ -244,9 +241,9 @@ def _format_ocean_inline(scores: Optional[dict]) -> str:
     if not isinstance(scores, dict) or not scores:
         return "-"
     return ", ".join(
-        f"{k}={float(scores[k]):.2f}"
-        for k in ("O", "C", "E", "A", "N")
-        if k in scores and scores[k] is not None
+        f"`{trait[0].upper()}={float(scores[trait]):.2f}`"
+        for trait in OCEAN_COLS
+        if trait in scores and scores[trait] is not None
     ) or "-"
 
 
@@ -282,10 +279,9 @@ def admin_view_profile(target_key: Optional[str]) -> str:
         f"- **Language:** `{lang}`",
         f"- **BFI-44 Status:** `{q_status}`",
         f"- **Conversation Turns:** `{turns_count}`",
-        f"- **OCEAN (0–1):** O=`{ocean['O']}`, C=`{ocean['C']}`, "
-        f"E=`{ocean['E']}`, A=`{ocean['A']}`, N=`{ocean['N']}`",
-        f"- **Latest Pred OCEAN (MirrorNet):** `{mirror_line}`",
-        f"- **Latest Pred OCEAN (Acoustic LGBM):** `{lgbm_line}`",
+        f"- **OCEAN (0–1):** " + ", ".join(f"`{trait[0].upper()}={ocean[trait]}`" for trait in OCEAN_COLS),
+        f"- **Latest Pred OCEAN (MirrorNet):** {mirror_line}",
+        f"- **Latest Pred OCEAN (Acoustic LGBM):** {lgbm_line}",
     ]
     return "\n".join(lines)
 

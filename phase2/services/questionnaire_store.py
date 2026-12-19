@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from phase1.utils import OCEAN_COLS
 from phase2.services.session_manager import normalize_user_key, user_dir
 
 RATING_CHOICES_EN: list[str] = [
@@ -21,7 +22,13 @@ RATING_CHOICES_ZH: list[str] = [
     "5 - 非常同意",
 ]
 
-TRAIT_KEYS: tuple[str, ...] = ("O", "C", "E", "A", "N")
+_RAW_TRAIT_TO_OCEAN: dict[str, str] = {
+    "O": "openness",
+    "C": "conscientiousness",
+    "E": "extraversion",
+    "A": "agreeableness",
+    "N": "neuroticism",
+}
 
 
 def _resolve_assets_dir() -> Path:
@@ -101,14 +108,15 @@ def score_bfi44(ratings: list[Optional[int]]) -> Optional[dict]:
         return None
 
     item_scores: dict[int, int] = {}
-    trait_vals: dict[str, list[int]] = {k: [] for k in TRAIT_KEYS}
+    trait_vals: dict[str, list[int]] = {trait: [] for trait in OCEAN_COLS}
 
     for idx, item in enumerate(BFI_ITEMS_EN):
         item_id = int(item["id"])
         raw_val = int(padded[idx])
         scored_val = (6 - raw_val) if bool(item.get("reverse", False)) else raw_val
         item_scores[item_id] = scored_val
-        trait = str(item["trait"]).upper()
+        raw_trait = str(item["trait"]).strip().upper()
+        trait = _RAW_TRAIT_TO_OCEAN.get(raw_trait, raw_trait.lower())
         if trait in trait_vals:
             trait_vals[trait].append(scored_val)
 
@@ -132,7 +140,7 @@ def get_ocean_display_map(
     state: Optional[dict],
     placeholder: str = "-",
 ) -> dict[str, str]:
-    empty = {k: placeholder for k in TRAIT_KEYS}
+    empty = {trait: placeholder for trait in OCEAN_COLS}
     if not isinstance(state, dict):
         return empty
 
@@ -149,9 +157,9 @@ def get_ocean_display_map(
     values = scores.get("norm_0_to_1") or {}
 
     result: dict[str, str] = {}
-    for k in TRAIT_KEYS:
-        val = values.get(k)
-        result[k] = f"{float(val):.2f}" if isinstance(val, (int, float)) else placeholder
+    for trait in OCEAN_COLS:
+        val = values.get(trait)
+        result[trait] = f"{float(val):.2f}" if isinstance(val, (int, float)) else placeholder
     return result
 
 
