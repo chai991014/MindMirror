@@ -21,14 +21,13 @@ from phase2.services.questionnaire_store import (
 )
 from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
-    SESSION_HISTORIES,
     USERS_DB_DIR,
     clear_user_session_state,
     get_or_load_key_history,
     is_user_online,
     normalize_user_key,
-    turns_file_path,
     user_dir,
+    user_log_path,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -67,8 +66,6 @@ def is_user_key_registered(raw_key: Optional[str]) -> bool:
         return False
     if key in QUESTIONNAIRE_STATES or key in ACTIVE_KEY_LEASES:
         return True
-    if any(k == key for (k, _sid) in SESSION_HISTORIES.keys()):
-        return True
     return user_dir(key).is_dir()
 
 
@@ -76,11 +73,6 @@ def list_all_user_keys() -> list[str]:
     keys: set[str] = set()
 
     for k in QUESTIONNAIRE_STATES.keys():
-        norm = normalize_user_key(k)
-        if norm and not is_admin_key(norm):
-            keys.add(norm)
-
-    for (k, _sid) in SESSION_HISTORIES.keys():
         norm = normalize_user_key(k)
         if norm and not is_admin_key(norm):
             keys.add(norm)
@@ -120,7 +112,7 @@ def get_key_language(user_key: str, default: str = "en") -> str:
     if q_state and q_state.get("language") in ("en", "zh"):
         return str(q_state["language"])
 
-    log_path = turns_file_path(key)
+    log_path = user_log_path(key, "turns.jsonl")
     if log_path.exists():
         last_lang: Optional[str] = None
         with log_path.open("r", encoding="utf-8") as f:
@@ -179,7 +171,10 @@ def delete_user_key(user_key: Optional[str]) -> tuple[bool, str, str]:
 
     target_dir = user_dir(key)
     if target_dir.exists():
-        shutil.rmtree(target_dir, ignore_errors=True)
+        def _on_rm_error(func, target, exc_info):
+            print(f"[ADMIN_MGR] failed to remove {target}: {exc_info[1]}", flush=True)
+
+        shutil.rmtree(target_dir, onerror=_on_rm_error)
 
     return True, key, f"Deleted user key **`{key}`** and removed its folder from `user_db`."
 
@@ -222,6 +217,39 @@ def admin_refresh_updates(preferred_key: Optional[str] = None):
     )
 
 
+def _load_latest_predicted_ocean(user_key: str) -> dict[str, dict[str, float]]:
+    key = normalize_user_key(user_key)
+    if not key:
+        return {}
+    scores_path = user_log_path(key, "scores.jsonl")
+    if not scores_path.exists():
+        return {}
+    latest_preds: dict[str, dict[str, float]] = {}
+    with scores_path.open("r", encoding="utf-8") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            preds = item.get("predictions") if isinstance(item, dict) else None
+            if isinstance(preds, dict) and preds:
+                latest_preds = preds
+    return latest_preds
+
+
+def _format_ocean_inline(scores: Optional[dict]) -> str:
+    if not isinstance(scores, dict) or not scores:
+        return "-"
+    return ", ".join(
+        f"{k}={float(scores[k]):.2f}"
+        for k in ("O", "C", "E", "A", "N")
+        if k in scores and scores[k] is not None
+    ) or "-"
+
+
 def admin_view_profile(target_key: Optional[str]) -> str:
     key = normalize_user_key(target_key)
     if not key:
@@ -244,6 +272,10 @@ def admin_view_profile(target_key: Optional[str]) -> str:
         except (OSError, json.JSONDecodeError):
             pass
 
+    latest_preds = _load_latest_predicted_ocean(key)
+    mirror_line = _format_ocean_inline(latest_preds.get("mirrornet"))
+    lgbm_line = _format_ocean_inline(latest_preds.get("unimodal_acoustic_lgbm"))
+
     lines = [
         f"### Profile — `{key}`",
         f"- **Created At:** `{created_at}`",
@@ -252,6 +284,8 @@ def admin_view_profile(target_key: Optional[str]) -> str:
         f"- **Conversation Turns:** `{turns_count}`",
         f"- **OCEAN (0–1):** O=`{ocean['O']}`, C=`{ocean['C']}`, "
         f"E=`{ocean['E']}`, A=`{ocean['A']}`, N=`{ocean['N']}`",
+        f"- **Latest Pred OCEAN (MirrorNet):** `{mirror_line}`",
+        f"- **Latest Pred OCEAN (Acoustic LGBM):** `{lgbm_line}`",
     ]
     return "\n".join(lines)
 

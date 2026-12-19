@@ -1,8 +1,8 @@
-from collections import defaultdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import shutil
+import threading
 import time
 from typing import Optional
 import uuid
@@ -23,13 +23,13 @@ from phase2.core.prompt import TAT_STAGES
 USER_DB_ROOT = Path(__file__).resolve().parent.parent / "user_db"
 USERS_DB_DIR = USER_DB_ROOT / "users"
 
-# Keyed by (normalized_user_key, session_id)
-SESSION_HISTORIES: dict[tuple[str, str], list[dict]] = defaultdict(list)
-
 # Keyed by normalized_user_key -> {"session_id": str, "last_seen": float}
 ACTIVE_KEY_LEASES: dict[str, dict] = {}
 BOT_PLAYING_UNTIL: dict[str, float] = {}
 BOT_PLAYING_KEYS: set[str] = set()
+
+_LOG_LOCKS_GUARD = threading.Lock()
+_LOG_LOCKS: dict[str, threading.Lock] = {}
 
 
 def new_session_id() -> str:
@@ -40,18 +40,25 @@ def normalize_user_key(raw_key: Optional[str]) -> str:
     return (raw_key or "").strip().lower()
 
 
-def safe_log_filename_key(raw_key: Optional[str]) -> str:
-    cleaned = normalize_user_key(raw_key)
+def user_dir(user_key: Optional[str]) -> Path:
+    cleaned = normalize_user_key(user_key)
     safe = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in cleaned)
-    return safe or "unknown"
+    return USERS_DB_DIR / (safe or "unknown")
 
 
-def user_dir(user_key: str) -> Path:
-    return USERS_DB_DIR / safe_log_filename_key(user_key)
+def user_log_path(user_key: Optional[str], filename: str = "turns.jsonl") -> Path:
+    norm_key = normalize_user_key(user_key)
+    return user_dir(norm_key) / filename
 
 
-def turns_file_path(user_key: str) -> Path:
-    return user_dir(user_key) / "turns.jsonl"
+def _get_user_log_lock(user_key: Optional[str]) -> threading.Lock:
+    norm_key = normalize_user_key(user_key)
+    with _LOG_LOCKS_GUARD:
+        lock = _LOG_LOCKS.get(norm_key)
+        if lock is None:
+            lock = threading.Lock()
+            _LOG_LOCKS[norm_key] = lock
+        return lock
 
 
 def prune_expired_leases(now: Optional[float] = None) -> None:
@@ -117,6 +124,24 @@ def is_lease_valid(user_key: Optional[str], session_id: Optional[str]) -> bool:
     return current is not None and current.get("session_id") == sid
 
 
+def remaining_lease_sec(user_key: Optional[str], session_id: Optional[str]) -> int:
+    key = normalize_user_key(user_key)
+    sid = (session_id or "").strip()
+    if not key or not sid:
+        return 0
+    current = ACTIVE_KEY_LEASES.get(key)
+    if not current or current.get("session_id") != sid:
+        return 0
+    now = time.monotonic()
+    playing = is_bot_audio_playing(key, now)
+    if playing:
+        current["last_seen"] = now
+    last_seen = float(current.get("last_seen", now))
+    elapsed = now - last_seen
+    raw_rem = KEY_LEASE_TTL_SEC - elapsed
+    return max(0, int(raw_rem))
+
+
 def set_bot_playing_state(
     user_key: Optional[str],
     active: bool,
@@ -148,32 +173,51 @@ def is_bot_audio_playing(user_key: Optional[str], now: Optional[float] = None) -
     return False
 
 
-def remaining_lease_sec(user_key: Optional[str], session_id: Optional[str]) -> int:
-    key = normalize_user_key(user_key)
-    sid = (session_id or "").strip()
-    if not key or not sid:
-        return 0
-    current = ACTIVE_KEY_LEASES.get(key)
-    if not current or current.get("session_id") != sid:
-        return 0
-    now = time.monotonic()
-    playing = is_bot_audio_playing(key, now)
-    if playing:
-        current["last_seen"] = now
-    last_seen = float(current.get("last_seen", now))
-    elapsed = now - last_seen
-    raw_rem = KEY_LEASE_TTL_SEC - elapsed
-    return max(0, int(raw_rem))
+def _next_turn_id_locked(user_key: str) -> str:
+    log_path = user_log_path(user_key, "turns.jsonl")
+    count = 0
+    if log_path.exists():
+        with log_path.open("r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    count += 1
+    return f"turn_{count + 1:03d}"
 
 
-def format_messages(key: str, history: list[dict]) -> list[dict]:
-    messages: list[dict] = []
-    for turn in history:
-        u_t = (turn.get("user_text") or "").strip()
-        b_t = (turn.get("bot_text") or "").strip()
-        messages.append({"role": "user", "content": f"[{key}] {u_t or '[no transcript]'}"})
-        messages.append({"role": "assistant", "content": b_t or "[no response text]"})
-    return messages
+def next_turn_id(user_key: str) -> str:
+    with _get_user_log_lock(user_key):
+        return _next_turn_id_locked(user_key)
+
+
+def save_turn_features_npz(
+    session_key: str,
+    turn_id: str,
+    u_a: Optional[object],
+    u_l: Optional[object],
+    session_id: str = "",
+) -> Optional[str]:
+    norm_key = normalize_user_key(session_key)
+    if not norm_key or not turn_id or u_a is None or u_l is None:
+        return None
+
+    import numpy as np
+
+    u_a_arr = np.asarray(u_a, dtype=np.float32)
+    u_l_arr = np.asarray(u_l, dtype=np.float32)
+
+    features_dir = user_log_path(session_key, "features")
+    out_path = features_dir / f"{turn_id}.npz"
+
+    with _get_user_log_lock(session_key):
+        features_dir.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(
+            out_path,
+            turn_id=np.asarray([turn_id]),
+            session_id=np.asarray([session_id or ""]),
+            u_a=u_a_arr,
+            u_l=u_l_arr,
+        )
+    return f"features/{turn_id}.npz"
 
 
 def append_turn_log(
@@ -188,52 +232,120 @@ def append_turn_log(
     audio_path: Optional[str] = None,
     audio_duration_sec: Optional[float] = None,
     audio_quality_flag: Optional[str] = None,
-    scored: bool = False,
 ) -> dict:
-    resolved_turn_id = turn_id or next_turn_id(session_key)
-    entry = {
-        "turn_id": resolved_turn_id,
-        "turn_type": turn_type,
-        "stage": stage,
-        "session_id": session_id,
-        "user_text": user_text,
-        "bot_text": bot_text,
-        "audio_path": audio_path,
-        "audio_duration_sec": audio_duration_sec,
-        "audio_quality_flag": audio_quality_flag,
-        "scored": scored,
-    }
     norm_key = normalize_user_key(session_key)
-    SESSION_HISTORIES[(norm_key, session_id)].append(entry)
 
-    target_dir = user_dir(session_key)
-    target_dir.mkdir(parents=True, exist_ok=True)
+    with _get_user_log_lock(session_key):
+        resolved_turn_id = turn_id or _next_turn_id_locked(session_key)
+        entry = {
+            "turn_id": resolved_turn_id,
+            "turn_type": turn_type,
+            "stage": stage,
+            "session_id": session_id,
+            "user_text": user_text,
+            "bot_text": bot_text,
+            "audio_path": audio_path,
+            "audio_duration_sec": audio_duration_sec,
+            "audio_quality_flag": audio_quality_flag,
+        }
+        record = {
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "session_key": session_key,
+            "session_id": session_id,
+            "turn_id": resolved_turn_id,
+            "turn_type": turn_type,
+            "stage": stage,
+            "language": language,
+            "user_text": user_text,
+            "bot_text": bot_text,
+            "audio_path": audio_path,
+            "audio_duration_sec": audio_duration_sec,
+            "audio_quality_flag": audio_quality_flag,
+        }
+        line = json.dumps(record, ensure_ascii=False) + "\n"
+
+        target_dir = user_dir(norm_key)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        with user_log_path(session_key, "turns.jsonl").open("a", encoding="utf-8") as f:
+            f.write(line)
+    return entry
+
+
+def append_turn_scoring_log(
+    session_key: str,
+    session_id: str,
+    turn_id: str,
+    scoring_payload: dict,
+) -> bool:
+    norm_key = normalize_user_key(session_key)
+    if not norm_key or not turn_id:
+        return False
+
     record = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "session_key": session_key,
         "session_id": session_id,
-        "turn_id": resolved_turn_id,
-        "turn_type": turn_type,
-        "stage": stage,
-        "language": language,
-        "user_text": user_text,
-        "bot_text": bot_text,
-        "audio_path": audio_path,
-        "audio_duration_sec": audio_duration_sec,
-        "audio_quality_flag": audio_quality_flag,
-        "scored": scored,
+        "turn_id": turn_id,
+        "scored": True,
+        "predictions": scoring_payload.get("predictions", {}),
+        "latencies_ms": scoring_payload.get("latencies_ms", {}),
+        "t_feat_ms": scoring_payload.get("t_feat_ms"),
+        "t_inf_ms": scoring_payload.get("t_inf_ms"),
+        "t_total_ms": scoring_payload.get("t_total_ms"),
+        "rtf": scoring_payload.get("rtf"),
+        "audio_duration_sec": scoring_payload.get("audio_duration_sec"),
+        "alpha_t": scoring_payload.get("alpha_t", {}),
+        "feature_path": scoring_payload.get("feature_path"),
     }
     line = json.dumps(record, ensure_ascii=False) + "\n"
-    with turns_file_path(session_key).open("a", encoding="utf-8") as f:
-        f.write(line)
-    return entry
+
+    with _get_user_log_lock(session_key):
+        target_dir = user_dir(norm_key)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        scores_path = user_log_path(session_key, "scores.jsonl")
+        if scores_path.exists():
+            with scores_path.open("r", encoding="utf-8") as f:
+                for raw in f:
+                    raw = raw.strip()
+                    if not raw:
+                        continue
+                    try:
+                        item = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(item, dict) and item.get("turn_id") == turn_id:
+                        return False
+        with scores_path.open("a", encoding="utf-8") as f:
+            f.write(line)
+    return True
+
+
+def save_turn_audio_wav(
+    user_key: str,
+    turn_id: str,
+    pcm16_bytes: bytes,
+    sample_rate: int = 16000,
+    hold_sec: float = DEFAULT_SPEECH_HOLD_SEC,
+    trim_ratio: float = DEFAULT_TAIL_TRIM_RATIO,
+) -> tuple[Optional[str], float, str]:
+    return _save_turn_audio_wav(
+        audio_dir=user_log_path(user_key, "audio"),
+        turn_id=turn_id,
+        pcm16_bytes=pcm16_bytes,
+        sample_rate=sample_rate,
+        save_enabled=SAVE_TURN_AUDIO,
+        hold_sec=hold_sec,
+        trim_ratio=trim_ratio,
+        min_audio_sec=MIN_AUDIO_SEC,
+        max_audio_sec=MAX_AUDIO_SEC,
+    )
 
 
 def load_history_from_disk(user_key: str) -> list[dict]:
     key = normalize_user_key(user_key)
     if not key:
         return []
-    log_path = turns_file_path(key)
+    log_path = user_log_path(key, "turns.jsonl")
     if not log_path.exists():
         return []
     turns: list[dict] = []
@@ -249,6 +361,7 @@ def load_history_from_disk(user_key: str) -> list[dict]:
             if isinstance(item, dict) and (item.get("user_text") or item.get("bot_text")):
                 turns.append(
                     {
+                        "turn_id": item.get("turn_id") or "",
                         "stage": item.get("stage") or TAT_STAGES[0],
                         "session_id": item.get("session_id") or "",
                         "user_text": item.get("user_text") or "",
@@ -262,18 +375,17 @@ def get_or_load_key_history(user_key: str) -> list[dict]:
     key = normalize_user_key(user_key)
     if not key:
         return []
-    existing = [
-        turn
-        for (k, _sid), turns in SESSION_HISTORIES.items()
-        if k == key
-        for turn in turns
-    ]
-    if existing:
-        return existing
-    loaded = load_history_from_disk(key)
-    if loaded:
-        SESSION_HISTORIES[(key, "disk_history")].extend(loaded)
-    return loaded
+    return load_history_from_disk(key)
+
+
+def format_messages(key: str, history: list[dict]) -> list[dict]:
+    messages: list[dict] = []
+    for turn in history:
+        u_t = (turn.get("user_text") or "").strip()
+        b_t = (turn.get("bot_text") or "").strip()
+        messages.append({"role": "user", "content": f"[{key}] {u_t or '[no transcript]'}"})
+        messages.append({"role": "assistant", "content": b_t or "[no response text]"})
+    return messages
 
 
 def clear_user_session_state(user_key: str, delete_turns_file: bool = True) -> None:
@@ -284,50 +396,17 @@ def clear_user_session_state(user_key: str, delete_turns_file: bool = True) -> N
     ACTIVE_KEY_LEASES.pop(key, None)
     set_bot_playing_state(key, False)
 
-    matching_hist_keys = [k_pair for k_pair in SESSION_HISTORIES.keys() if k_pair[0] == key]
-    for k_pair in matching_hist_keys:
-        SESSION_HISTORIES.pop(k_pair, None)
-
     if delete_turns_file:
-        path = turns_file_path(key)
-        if path.exists():
-            path.unlink(missing_ok=True)
-        audio_dir = user_audio_dir(key)
-        if audio_dir.exists():
-            shutil.rmtree(audio_dir, ignore_errors=True)
-
-
-def user_audio_dir(user_key: str) -> Path:
-    return user_dir(user_key) / "audio"
-
-
-def next_turn_id(user_key: str) -> str:
-    log_path = turns_file_path(user_key)
-    count = 0
-    if log_path.exists():
-        with log_path.open("r", encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    count += 1
-    return f"turn_{count + 1:03d}"
-
-
-def save_turn_audio_wav(
-    user_key: str,
-    turn_id: str,
-    pcm16_bytes: bytes,
-    sample_rate: int = 16000,
-    hold_sec: float = DEFAULT_SPEECH_HOLD_SEC,
-    trim_ratio: float = DEFAULT_TAIL_TRIM_RATIO,
-) -> tuple[Optional[str], float, str]:
-    return _save_turn_audio_wav(
-        audio_dir=user_audio_dir(user_key),
-        turn_id=turn_id,
-        pcm16_bytes=pcm16_bytes,
-        sample_rate=sample_rate,
-        save_enabled=SAVE_TURN_AUDIO,
-        hold_sec=hold_sec,
-        trim_ratio=trim_ratio,
-        min_audio_sec=MIN_AUDIO_SEC,
-        max_audio_sec=MAX_AUDIO_SEC,
-    )
+        for fname in ("turns.jsonl", "scores.jsonl"):
+            path = user_log_path(key, fname)
+            if path.exists():
+                try:
+                    path.unlink()
+                except OSError as exc:
+                    print(f"[SESSION_MGR] failed to remove {path}: {exc}", flush=True)
+        for subdir in ("audio", "features"):
+            sub_dir = user_log_path(key, subdir)
+            if sub_dir.exists():
+                def _on_rm_error(func, target, exc_info):
+                    print(f"[SESSION_MGR] failed to remove {target}: {exc_info[1]}", flush=True)
+                shutil.rmtree(sub_dir, onerror=_on_rm_error)

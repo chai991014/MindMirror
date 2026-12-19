@@ -47,7 +47,7 @@ class PersonalityInferenceResult:
     predictions: Dict[str, Dict[str, float]]
     latencies_ms: Dict[str, float]
     t_inf_ms: float
-    xai: Dict[str, Any] = field(default_factory=dict)
+    alpha_t: Dict[str, float] = field(default_factory=dict)
 
 
 def _clip_ocean_dict(values: np.ndarray) -> Dict[str, float]:
@@ -93,6 +93,8 @@ class PersonalityEngine:
         return np.nan_to_num(np.asarray(scaled, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
 
     def _load_models(self) -> None:
+        missing_paths: list[Path] = []
+
         mirror_path = self.checkpoint_dir / "mirrornet.pt"
         if mirror_path.exists():
             ckpt = torch.load(mirror_path, map_location=self.device, weights_only=False)
@@ -119,11 +121,22 @@ class PersonalityEngine:
             model.eval()
             self._mirrornet = model
             self.registry["mirrornet"] = self._predict_mirrornet
+        else:
+            missing_paths.append(mirror_path)
 
         lgbm_path = self.checkpoint_dir / "unimodal_acoustic_lgbm.pkl"
         if lgbm_path.exists():
             self._acoustic_lgbm = joblib.load(lgbm_path)
             self.registry["unimodal_acoustic_lgbm"] = self._predict_acoustic_lgbm
+        else:
+            missing_paths.append(lgbm_path)
+
+        if missing_paths:
+            missing_str = ", ".join(str(p) for p in missing_paths)
+            raise FileNotFoundError(f"Missing required scoring checkpoint(s): {missing_str}")
+
+        if not self.registry:
+            raise RuntimeError("No scoring models registered after loading checkpoints.")
 
     def register_model(
         self,
@@ -147,17 +160,11 @@ class PersonalityEngine:
         preds_np = preds_raw.squeeze(0).detach().cpu().numpy()
         alpha_np = alpha_mat.squeeze(0).detach().cpu().numpy()
         scores = _clip_ocean_dict(preds_np)
-        mean_alpha = float(np.mean(alpha_np)) if alpha_np.size else 0.5
-        xai = {
-            "alpha_t": {
-                trait: float(alpha_np[i]) if i < alpha_np.shape[0] else 0.5
-                for i, trait in enumerate(OCEAN_TRAITS)
-            },
-            "mean_alpha_t": mean_alpha,
-            "acoustic_share_pct": round(mean_alpha * 100.0, 2),
-            "linguistic_share_pct": round((1.0 - mean_alpha) * 100.0, 2),
+        alpha_dict = {
+            trait: float(alpha_np[i]) if i < alpha_np.shape[0] else 0.5
+            for i, trait in enumerate(OCEAN_TRAITS)
         }
-        return scores, xai
+        return scores, alpha_dict
 
     def _predict_acoustic_lgbm(
         self,
@@ -189,22 +196,22 @@ class PersonalityEngine:
 
         predictions: Dict[str, Dict[str, float]] = {}
         latencies_ms: Dict[str, float] = {}
-        xai_payload: Dict[str, Any] = {}
+        alpha_payload: Dict[str, float] = {}
 
         t_all_start = time.perf_counter()
         for model_name, predictor in self.registry.items():
             t0 = time.perf_counter()
-            scores, xai = predictor(u_a_scaled, u_l_clean)
+            scores, alpha_dict = predictor(u_a_scaled, u_l_clean)
             dt_ms = (time.perf_counter() - t0) * 1000.0
             predictions[model_name] = scores
             latencies_ms[model_name] = round(float(dt_ms), 3)
-            if model_name == "mirrornet" and xai is not None:
-                xai_payload = xai
+            if model_name == "mirrornet" and alpha_dict:
+                alpha_payload = alpha_dict
 
         t_inf_ms = (time.perf_counter() - t_all_start) * 1000.0
         return PersonalityInferenceResult(
             predictions=predictions,
             latencies_ms=latencies_ms,
             t_inf_ms=round(float(t_inf_ms), 3),
-            xai=xai_payload,
+            alpha_t=alpha_payload,
         )
