@@ -9,6 +9,7 @@ from phase2.core.stream_handler import (
     get_active_draft_transcript,
     get_active_user_voice_state,
 )
+from phase2.services.admin_manager import get_user_status
 from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     KEY_LEASE_TTL_SEC,
@@ -106,6 +107,38 @@ def sync_transcript(
         return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
 
     key = normalize_user_key(locked_key)
+
+    status_now = get_user_status(key) if key else ""
+    lease_now = ACTIVE_KEY_LEASES.get(key)
+    if status_now == "completed" or (isinstance(lease_now, dict) and lease_now.get("session_id") != sid):
+        print(
+            f"[SYNC_DBG] key={key} sid={sid} main_ui_visible={main_ui_visible} "
+            f"status={status_now!r} lease={lease_now} prev_count={prev_count}",
+            flush=True,
+        )
+
+    if key and get_user_status(key) == "completed":
+        print(
+            f"[COMPLETED_RETURN] key={key} sid={sid} main_ui_visible={main_ui_visible} lease_before={lease_now}",
+            flush=True,
+        )
+        ACTIVE_KEY_LEASES.pop(key, None)
+        reason_text = f"Session `{sid}` for key **`{key}`** has been completed."
+        print(
+            f"[COMPLETED_TRIGGER] key={key} sid={sid}",
+            flush=True,
+        )
+        return (
+            gr.skip(),
+            prev_count,
+            f"Session {sid} for key '{key}' is no longer active.",
+            gr.update(visible=False),
+            gr.update(visible=True),
+            reason_text,
+            "0s (Completed)",
+            idle_wave_html,
+        )
+
     lease_info = ACTIVE_KEY_LEASES.get(key)
     if not isinstance(lease_info, dict) or lease_info.get("session_id") != sid:
         return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
@@ -213,7 +246,7 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
             height=300,
             type="messages",
             allow_tags=False,
-            autoscroll=False,
+            autoscroll=True,
             elem_id="chat-history",
         )
 

@@ -57,8 +57,26 @@ def _write_user_meta(key: str) -> None:
         meta = {
             "key": key,
             "created_at": datetime.now(timezone.utc).isoformat(),
+            "status": "active",
         }
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def get_user_status(user_key: str) -> str:
+    key = normalize_user_key(user_key)
+    if not key:
+        return "active"
+    meta_path = _user_meta_file_path(key)
+    if meta_path.exists():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(meta, dict):
+                status = str(meta.get("status") or "").strip().lower()
+                if status in ("active", "completed"):
+                    return status
+        except (OSError, json.JSONDecodeError):
+            pass
+    return "active"
 
 
 def is_user_key_registered(raw_key: Optional[str]) -> bool:
@@ -184,6 +202,7 @@ def build_admin_user_rows() -> list[list[str]]:
     rows: list[list[str]] = []
     now_ts = time.monotonic()
     for k in list_all_user_keys():
+        u_status = get_user_status(k)
         q_state = load_questionnaire_state(k)
         lang = get_key_language(k, default="en")
         q_status = (
@@ -200,6 +219,7 @@ def build_admin_user_rows() -> list[list[str]]:
             q_status,
             *[ocean[trait] for trait in OCEAN_COLS],
             str(turns_count),
+            u_status,
         ])
     return rows
 
@@ -252,6 +272,7 @@ def admin_view_profile(target_key: Optional[str]) -> str:
     if not key:
         return "Select a participant key to view its profile."
 
+    u_status = get_user_status(key)
     q_state = load_questionnaire_state(key)
     lang = get_key_language(k := key, default="en")
     completed = bool(q_state and q_state.get("completed"))
@@ -275,6 +296,7 @@ def admin_view_profile(target_key: Optional[str]) -> str:
 
     lines = [
         f"### Profile — `{key}`",
+        f"- **User Status:** `{u_status}`",
         f"- **Created At:** `{created_at}`",
         f"- **Language:** `{lang}`",
         f"- **BFI-44 Status:** `{q_status}`",

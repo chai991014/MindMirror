@@ -98,6 +98,7 @@ def clear_conversation_lease(user_key: Optional[str], session_id: Optional[str] 
     current = ACTIVE_KEY_LEASES.get(key)
     if isinstance(current, dict) and (not clean_sid or current.get("session_id") == clean_sid):
         ACTIVE_KEY_LEASES.pop(key, None)
+        print(f"[LEASE_CLEARED] key={key} sid={clean_sid}", flush=True)
     set_bot_playing_state(key, False)
 
 
@@ -140,6 +141,28 @@ def remaining_lease_sec(user_key: Optional[str], session_id: Optional[str]) -> i
     elapsed = now - last_seen
     raw_rem = KEY_LEASE_TTL_SEC - elapsed
     return max(0, int(raw_rem))
+
+
+def set_user_status(user_key: str, status: str) -> None:
+    key = normalize_user_key(user_key)
+    if not key:
+        return
+    meta_path = user_dir(key) / "user.json"
+    with _get_user_log_lock(key):
+        meta_path.parent.mkdir(parents=True, exist_ok=True)
+        meta: dict = {}
+        if meta_path.exists():
+            try:
+                loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    meta = loaded
+            except (OSError, json.JSONDecodeError):
+                meta = {}
+        meta.setdefault("key", key)
+        meta.setdefault("created_at", datetime.now(timezone.utc).isoformat())
+        meta["status"] = status
+        meta["updated_at"] = datetime.now(timezone.utc).isoformat()
+        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def set_bot_playing_state(
@@ -232,6 +255,11 @@ def append_turn_log(
     audio_path: Optional[str] = None,
     audio_duration_sec: Optional[float] = None,
     audio_quality_flag: Optional[str] = None,
+    raw_turns: int = 0,
+    stage_turns: int = 0,
+    stage_audio_sec: float = 0.0,
+    transition_reason: Optional[str] = None,
+    stage_complete: bool = False,
 ) -> dict:
     norm_key = normalize_user_key(session_key)
 
@@ -247,6 +275,11 @@ def append_turn_log(
             "audio_path": audio_path,
             "audio_duration_sec": audio_duration_sec,
             "audio_quality_flag": audio_quality_flag,
+            "raw_turns": raw_turns,
+            "stage_turns": stage_turns,
+            "stage_audio_sec": stage_audio_sec,
+            "transition_reason": transition_reason,
+            "stage_complete": stage_complete,
         }
         record = {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -261,6 +294,11 @@ def append_turn_log(
             "audio_path": audio_path,
             "audio_duration_sec": audio_duration_sec,
             "audio_quality_flag": audio_quality_flag,
+            "raw_turns": raw_turns,
+            "stage_turns": stage_turns,
+            "stage_audio_sec": stage_audio_sec,
+            "transition_reason": transition_reason,
+            "stage_complete": stage_complete,
         }
         line = json.dumps(record, ensure_ascii=False) + "\n"
 
@@ -341,6 +379,109 @@ def save_turn_audio_wav(
     )
 
 
+def derive_stage_state_from_turns(user_key: str) -> dict:
+    key = normalize_user_key(user_key)
+    default_state = {
+        "stage": TAT_STAGES[0],
+        "raw_turns": 0,
+        "stage_turns": 0,
+        "stage_audio_sec": 0.0,
+        "stage_complete": False,
+        "pending_next_stage": None,
+        "pending_transition_reason": None,
+        "session_finished": False,
+    }
+    if not key:
+        return default_state
+    log_path = user_log_path(key, "turns.jsonl")
+    if not log_path.exists():
+        return default_state
+
+    records: list[dict] = []
+    with log_path.open("r", encoding="utf-8") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                item = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(item, dict):
+                records.append(item)
+
+    if not records:
+        return default_state
+
+    last = records[-1]
+    last_user_turn = next(
+        (r for r in reversed(records) if r.get("turn_type") == "user_turn"),
+        last,
+    )
+    stage = (
+        last_user_turn.get("stage")
+        if last_user_turn.get("stage") in TAT_STAGES
+        else (last.get("stage") if last.get("stage") in TAT_STAGES else TAT_STAGES[0])
+    )
+    stage_idx = TAT_STAGES.index(stage)
+
+    last_complete_idx = next(
+        (i for i in range(len(records) - 1, -1, -1) if records[i].get("stage_complete")),
+        None,
+    )
+    consumed_after_complete = False
+    if last_complete_idx is not None:
+        consumed_after_complete = any(
+            item.get("turn_type") == "user_turn"
+            for item in records[last_complete_idx + 1:]
+        )
+
+    stage_complete = bool(last_complete_idx is not None and not consumed_after_complete)
+    pending_next_stage = None
+    pending_transition_reason = None
+    session_finished = False
+    if stage_complete and last_complete_idx is not None:
+        complete_rec = records[last_complete_idx]
+        pending_transition_reason = complete_rec.get("transition_reason")
+        if stage_idx + 1 < len(TAT_STAGES):
+            pending_next_stage = TAT_STAGES[stage_idx + 1]
+        else:
+            session_finished = True
+    elif stage_idx == len(TAT_STAGES) - 1 and consumed_after_complete:
+        session_finished = True
+
+    raw_turns = max(0, int(last_user_turn.get("raw_turns") or 0))
+    stage_turns = max(0, int(last_user_turn.get("stage_turns") or 0))
+    stage_audio_sec = max(0.0, float(last_user_turn.get("stage_audio_sec") or 0.0))
+
+    # last_sid = str(last_user_turn.get("session_id") or "")
+    # prev_user_turns = [r for r in records if r.get("turn_type") == "user_turn"]
+    # if len(prev_user_turns) >= 2:
+    #     prev_u = prev_user_turns[-2]
+    #     if (
+    #             str(prev_u.get("session_id") or "") == last_sid
+    #             and prev_u.get("stage") == stage
+    #             and not prev_u.get("stage_complete")
+    #     ):
+    #         if raw_turns < int(prev_u.get("raw_turns") or 0) or stage_audio_sec < float(
+    #                 prev_u.get("stage_audio_sec") or 0.0):
+    #             print(
+    #                 f"[SESSION_MGR] warning: counter regression detected for key={key} sid={last_sid} stage={stage}",
+    #                 flush=True,
+    #             )
+    #
+    return {
+        "stage": stage,
+        "raw_turns": raw_turns,
+        "stage_turns": stage_turns,
+        "stage_audio_sec": stage_audio_sec,
+        "stage_complete": stage_complete,
+        "pending_next_stage": pending_next_stage,
+        "pending_transition_reason": pending_transition_reason,
+        "session_finished": session_finished,
+    }
+
+
 def load_history_from_disk(user_key: str) -> list[dict]:
     key = normalize_user_key(user_key)
     if not key:
@@ -410,3 +551,16 @@ def clear_user_session_state(user_key: str, delete_turns_file: bool = True) -> N
                 def _on_rm_error(func, target, exc_info):
                     print(f"[SESSION_MGR] failed to remove {target}: {exc_info[1]}", flush=True)
                 shutil.rmtree(sub_dir, onerror=_on_rm_error)
+
+        meta_path = user_dir(key) / "user.json"
+        if meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                if not isinstance(meta, dict):
+                    meta = {}
+            except (OSError, json.JSONDecodeError):
+                meta = {}
+            meta.setdefault("key", key)
+            meta["status"] = "active"
+            meta["updated_at"] = datetime.now(timezone.utc).isoformat()
+            meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

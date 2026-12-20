@@ -7,6 +7,7 @@ from phase2.services.admin_manager import (
     admin_load_key_details,
     admin_refresh_updates,
     get_admin_key,
+    get_user_status,
     is_admin_key,
     is_user_key_registered,
 )
@@ -82,6 +83,26 @@ def continue_with_key(raw_user_key: str):
 
     if not is_user_key_registered(selected_key):
         err_msg = f"Error: Key '{selected_key}' is not registered in user_db."
+        return (
+            gr.skip(),
+            gr.skip(),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.skip(),
+            gr.update(value=err_msg, visible=True),
+            *no_conv_skip,
+            *no_q_skip,
+            *no_admin_skip,
+        )
+
+    user_status = (get_user_status(selected_key) or "").strip().lower()
+    if user_status == "completed":
+        err_msg = f"Error: Key '{selected_key}' has already completed the session and cannot log in again."
         return (
             gr.skip(),
             gr.skip(),

@@ -43,7 +43,7 @@ def build_admin_panel():
                 )
 
         admin_users_table = gr.Dataframe(
-            headers=["User Key", "Language", "BFI-44 Progress", "O", "C", "E", "A", "N", "History Turns"],
+            headers=["User Key", "Language", "BFI-44 Progress", "O", "C", "E", "A", "N", "History Turns", "User Status"],
             datatype="str",
             value=[],
             interactive=False,

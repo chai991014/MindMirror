@@ -13,7 +13,7 @@ from phase2.core.audio_utils import (
     normalize_mono_float32,
     sanitize_pcm16_bytes as sanitize_pcm16_bytes,
 )
-from phase2.core.prompt import TAT_STAGES, build_initial_session_instruction
+from phase2.core.prompt import build_initial_session_instruction
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 load_dotenv(REPO_ROOT / ".env")
@@ -22,7 +22,7 @@ DEFAULT_LIVE_MODEL = os.environ.get(
     "GEMINI_LIVE_MODEL",
     "gemini-4-live",
 )
-DEFAULT_SYSTEM_INSTRUCTION = build_initial_session_instruction(TAT_STAGES[0], "en")
+DEFAULT_SYSTEM_INSTRUCTION = build_initial_session_instruction("en")
 
 
 def create_live_client() -> genai.Client:
