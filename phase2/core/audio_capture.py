@@ -33,6 +33,9 @@ class TurnAudioCapture:
 
     pcm_send_buf: bytearray = field(default_factory=bytearray)
     turn_audio_buf: bytearray = field(default_factory=bytearray)
+    thinking_buf: bytearray = field(default_factory=bytearray)
+    thinking_max_bytes: int = 16000 * 2 * 20
+    capturing_thinking: bool = False
     pre_roll_buf: deque[bytes] = field(default_factory=deque)
     pre_roll_bytes: int = 0
 
@@ -40,6 +43,22 @@ class TurnAudioCapture:
     prev_gate_rms: Optional[float] = None
     same_rms_count: int = 0
     is_stuck_repeat: bool = False
+
+    def start_thinking_capture(self) -> None:
+        self.thinking_buf.clear()
+        self.capturing_thinking = True
+
+    def append_thinking(self, pcm_16k: bytes) -> None:
+        if not self.capturing_thinking or self.in_speech or not pcm_16k:
+            return
+        self.thinking_buf.extend(pcm_16k)
+        overflow = len(self.thinking_buf) - self.thinking_max_bytes
+        if overflow > 0:
+            del self.thinking_buf[:overflow]
+
+    def discard_thinking(self) -> None:
+        self.thinking_buf.clear()
+        self.capturing_thinking = False
 
     def eval_rms_gate(self, frame_rms: float) -> tuple[bool, float]:
         thresh = max(DYNAMIC_RMS_MIN, min(DYNAMIC_RMS_MAX, self.dyn_rms_thresh))
@@ -91,6 +110,10 @@ class TurnAudioCapture:
         self.flushed_this_pause = False
         if clear_existing:
             self.turn_audio_buf.clear()
+        if self.thinking_buf:
+            self.turn_audio_buf.extend(self.thinking_buf)
+            self.thinking_buf.clear()
+        self.capturing_thinking = False
         if include_pre_roll and self.pre_roll_buf:
             self.turn_audio_buf.extend(b"".join(self.pre_roll_buf))
             self.pre_roll_buf.clear()
@@ -138,6 +161,8 @@ class TurnAudioCapture:
 
     def clear_turn(self) -> None:
         self.turn_audio_buf.clear()
+        self.thinking_buf.clear()
+        self.capturing_thinking = False
         self.pre_roll_buf.clear()
         self.pre_roll_bytes = 0
         self.in_speech = False

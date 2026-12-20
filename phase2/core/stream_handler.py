@@ -668,6 +668,12 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 f"you={u_text!r} | bot={b_text!r}",
                                 flush=True,
                             )
+                            if (
+                                not self._session_finished
+                                and not self._goodbye_sent
+                                and turn_type in ("greeting", "user_turn", "stage_cue")
+                            ):
+                                self._capture.start_thinking_capture()
                             cue_send_failed = False
                             should_send_stage_cue = False
                             should_send_goodbye = False
@@ -838,6 +844,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 attempt=attempt,
                                 max_attempts=MAX_SILENCE_NUDGES,
                             )
+                            self._capture.discard_thinking()
+                            self._capture.clear_turn()
                             self._current_turn_is_nudge = True
                             await self._session.send_client_content(
                                 turns=types.Content(
@@ -899,6 +907,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         max_attempts=MAX_SILENCE_NUDGES,
                     )
                     try:
+                        self._capture.discard_thinking()
+                        self._capture.clear_turn()
                         self._current_turn_is_nudge = True
                         await self._session.send_client_content(
                             turns=types.Content(
@@ -1013,6 +1023,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         self._session = None
                 return
         else:
+            if not still_playing and self._capture.capturing_thinking:
+                self._capture.append_thinking(pcm_16k)
             self._capture.push_pre_roll(pcm_16k, frame_rms=frame_rms)
 
         chunk = self._capture.pop_send_chunk()
