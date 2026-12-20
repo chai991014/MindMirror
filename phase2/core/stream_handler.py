@@ -37,7 +37,11 @@ from phase2.core.prompt import (
     build_silence_nudge_prompt,
     build_stage_transition_cue,
 )
-from phase2.services.admin_manager import get_user_status
+from phase2.services.admin_manager import (
+    get_key_voice_gender,
+    get_user_status,
+    voice_gender_to_live_name,
+)
 from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     BOT_PLAYING_KEYS,
@@ -183,6 +187,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._client_session_id = self._instance_id
         self._stage = TAT_STAGES[0]
         self._language = "en"
+        self._voice_gender = "male"
         self._user_buf: list[str] = []
         self._bot_buf: list[str] = []
         self._rx_frame_count = 0
@@ -392,11 +397,15 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 self._session_key = normalize_user_key(str(args[3] or ""))
                 if len(args) >= 5 and args[4]:
                     self._client_session_id = str(args[4]).strip()
+                if len(args) >= 6 and args[5]:
+                    self._voice_gender = str(args[5]).strip()
             elif len(args) >= 3:
                 self._language = str(args[1] or "en")
                 self._session_key = normalize_user_key(str(args[2] or ""))
                 if len(args) >= 4 and args[3]:
                     self._client_session_id = str(args[3]).strip()
+                if len(args) >= 5 and args[4]:
+                    self._voice_gender = str(args[4]).strip()
             elif len(args) == 2:
                 self._language = str(args[1] or "en")
             elif len(args) == 1:
@@ -436,11 +445,20 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 history_turns=prior_turns,
             )
 
+            voice_gender = (
+                    getattr(self, "_voice_gender", None)
+                    or get_key_voice_gender(self._session_key, default="male")
+            )
+            voice_name = voice_gender_to_live_name(voice_gender)
+
             self._loop = asyncio.get_running_loop()
             self._last_activity_ts = time.monotonic()
             self._pending_nudge_attempt = None
             self._capture.reset_for_new_session()
-            self._session_cm = self._engine.connect(system_instruction=instruction)
+            self._session_cm = self._engine.connect(
+                system_instruction=instruction,
+                voice_name=voice_name,
+            )
             self._session = await self._session_cm.__aenter__()
             self._recv_task = asyncio.create_task(self._receive_loop())
             self._nudge_task = asyncio.create_task(self._silence_nudge_loop())

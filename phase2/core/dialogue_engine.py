@@ -78,18 +78,23 @@ class LiveAudioEngine:
         self.system_instruction = system_instruction
         self.client = client or create_live_client()
 
-    def build_config(self, system_instruction: Optional[str] = None) -> types.LiveConnectConfig:
+    def build_config(
+        self,
+        system_instruction: Optional[str] = None,
+        voice_name: Optional[str] = None,
+    ) -> types.LiveConnectConfig:
         instruction = (
             system_instruction
             if system_instruction is not None
             else self.system_instruction
         )
+        resolved_voice = (voice_name or "Puck").strip() or "Puck"
         return types.LiveConnectConfig(
             response_modalities=["AUDIO"],
             speech_config=types.SpeechConfig(
                 voice_config=types.VoiceConfig(
                     prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                        voice_name="Puck",
+                        voice_name=resolved_voice,
                     )
                 )
             ),
@@ -106,10 +111,17 @@ class LiveAudioEngine:
             ),
         )
 
-    def connect(self, system_instruction: Optional[str] = None):
+    def connect(
+        self,
+        system_instruction: Optional[str] = None,
+        voice_name: Optional[str] = None,
+    ):
         return self.client.aio.live.connect(
             model=self.model,
-            config=self.build_config(system_instruction=system_instruction),
+            config=self.build_config(
+                system_instruction=system_instruction,
+                voice_name=voice_name,
+            ),
         )
 
     async def send_pcm16_16k(self, session, pcm_bytes: bytes) -> None:

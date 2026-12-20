@@ -16,11 +16,13 @@ from phase2.ui.admin_view import build_admin_panel
 from phase2.ui.auth_view import back_to_key_entry, build_auth_panels, return_to_start
 from phase2.ui.controller import (
     complete_questionnaire_and_continue,
+    confirm_voice_and_enter_chat,
     continue_with_key,
     select_language_for_questionnaire,
 )
 from phase2.ui.conversation_view import (
     build_conversation_panel,
+    build_voice_panel,
     sync_transcript,
 )
 from phase2.ui.questionnaire_view import (
@@ -45,10 +47,12 @@ def build_ui(
         rendered_count_state = gr.State(0)
         session_id_state = gr.State(new_session_id())
         main_ui_visible_state = gr.State(False)
+        voice_state = gr.State("male")
 
         auth = build_auth_panels()
         admin = build_admin_panel()
         quest = build_questionnaire_panel()
+        voice = build_voice_panel()
         conv = build_conversation_panel(handler)
 
         q_boxes = quest["q_boxes"]
@@ -143,6 +147,7 @@ def build_ui(
                 auth["init_panel"],
                 auth["lang_panel"],
                 quest["questionnaire_panel"],
+                voice["voice_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],
                 auth["expired_panel"],
@@ -161,6 +166,10 @@ def build_ui(
                 admin["admin_profile_md"],
                 admin["admin_q_md"],
                 admin["admin_hist_md"],
+                voice["voice_header_md"],
+                voice["voice_radio"],
+                voice["voice_back_btn"],
+                voice["voice_continue_btn"],
             ],
             queue=False,
         )
@@ -215,6 +224,7 @@ def build_ui(
                 auth["init_panel"],
                 auth["lang_panel"],
                 quest["questionnaire_panel"],
+                voice["voice_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],
                 auth["expired_panel"],
@@ -226,6 +236,45 @@ def build_ui(
                 session_id_state,
                 conv["expiry_countdown_box"],
                 main_ui_visible_state,
+                voice["voice_header_md"],
+                voice["voice_radio"],
+                voice["voice_back_btn"],
+                voice["voice_continue_btn"],
+            ],
+            queue=False,
+        )
+
+        voice["voice_back_btn"].click(
+            fn=lambda: (
+                gr.update(visible=False),
+                gr.update(visible=True),
+            ),
+            inputs=None,
+            outputs=[voice["voice_panel"], quest["questionnaire_panel"]],
+            queue=False,
+        )
+
+        voice["voice_continue_btn"].click(
+            fn=confirm_voice_and_enter_chat,
+            inputs=[voice["voice_radio"], auth["user_key_box"], conv["lang_dd"]],
+            outputs=[
+                conv["lang_dd"],
+                conv["locked_key_box"],
+                auth["init_panel"],
+                auth["lang_panel"],
+                quest["questionnaire_panel"],
+                voice["voice_panel"],
+                admin["admin_panel"],
+                conv["main_ui"],
+                auth["expired_panel"],
+                conv["chatbot"],
+                rendered_count_state,
+                session_id_state,
+                conv["status_box"],
+                auth["init_error_box"],
+                conv["expiry_countdown_box"],
+                main_ui_visible_state,
+                voice_state,
             ],
             queue=False,
         )
@@ -276,7 +325,13 @@ def build_ui(
 
         conv["webrtc"].stream(
             fn=handler,
-            inputs=[conv["webrtc"], conv["lang_dd"], conv["locked_key_box"], session_id_state],
+            inputs=[
+                conv["webrtc"],
+                conv["lang_dd"],
+                conv["locked_key_box"],
+                session_id_state,
+                voice_state,
+            ],
             outputs=[conv["webrtc"]],
             concurrency_limit=MAX_CONCURRENT_SESSIONS,
             send_input_on="change",

@@ -24,7 +24,11 @@ from phase2.services.session_manager import (
 )
 
 
-def enter_conversation_updates(selected_key: str, selected_lang: str):
+def enter_conversation_updates(
+    selected_key: str,
+    selected_lang: str,
+    selected_voice: str = "male",
+):
     norm_lang = "zh" if str(selected_lang or "").strip().lower().startswith("zh") else "en"
     sid = new_session_id()
     start_conversation_lease(selected_key, sid)
@@ -37,6 +41,7 @@ def enter_conversation_updates(selected_key: str, selected_lang: str):
         gr.update(visible=False),  # init_panel
         gr.update(visible=False),  # lang_panel
         gr.update(visible=False),  # questionnaire_panel
+        gr.update(visible=False),  # voice_panel
         gr.update(visible=False),  # admin_panel
         gr.update(visible=True),   # main_ui
         gr.update(visible=False),  # expired_panel
@@ -46,7 +51,50 @@ def enter_conversation_updates(selected_key: str, selected_lang: str):
         f"Initialized as '{selected_key}' ({norm_lang}) · Session {sid} · Prior turns: {len(history)}.",
         gr.update(value="", visible=False),
         f"{int(KEY_LEASE_TTL_SEC)}s",
+        selected_voice,
     )
+
+
+def voice_panel_texts(lang_val: str) -> dict:
+    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    if is_zh:
+        return {
+            "header": "### 请选择语音音色",
+            "label": "音色",
+            "choices": [("男声", "male"), ("女声", "female")],
+            "back": "返回",
+            "continue": "继续",
+        }
+    return {
+        "header": "### Select Mentor Voice",
+        "label": "Voice",
+        "choices": [("Male", "male"), ("Female", "female")],
+        "back": "Back",
+        "continue": "Continue",
+    }
+
+
+def build_voice_panel():
+    t = voice_panel_texts("en")
+    with gr.Column(visible=False) as voice_panel:
+        voice_header_md = gr.Markdown(t["header"])
+        voice_radio = gr.Radio(
+            choices=t["choices"],
+            value="male",
+            label=t["label"],
+            interactive=True,
+        )
+        with gr.Row():
+            voice_back_btn = gr.Button(t["back"], variant="secondary")
+            voice_continue_btn = gr.Button(t["continue"], variant="primary")
+
+    return {
+        "voice_panel": voice_panel,
+        "voice_header_md": voice_header_md,
+        "voice_radio": voice_radio,
+        "voice_back_btn": voice_back_btn,
+        "voice_continue_btn": voice_continue_btn,
+    }
 
 
 def _render_speaking_wave_html(is_speaking: bool, rms_level: float) -> str:

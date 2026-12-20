@@ -7,9 +7,11 @@ from phase2.services.admin_manager import (
     admin_load_key_details,
     admin_refresh_updates,
     get_admin_key,
+    get_key_voice_gender,
     get_user_status,
     is_admin_key,
     is_user_key_registered,
+    set_key_voice_gender,
 )
 from phase2.services.questionnaire_store import (
     NUM_QUESTIONS,
@@ -24,7 +26,10 @@ from phase2.services.session_manager import (
     normalize_user_key,
     prune_expired_leases,
 )
-from phase2.ui.conversation_view import enter_conversation_updates
+from phase2.ui.conversation_view import (
+    enter_conversation_updates,
+    voice_panel_texts,
+)
 from phase2.ui.questionnaire_view import (
     build_questionnaire_status,
     open_questionnaire_updates,
@@ -36,6 +41,7 @@ def continue_with_key(raw_user_key: str):
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
     no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
     no_admin_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
+    no_voice_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip())
 
     if not selected_key:
         err_msg = "Error: Please enter a key code before continuing."
@@ -48,12 +54,14 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
             *no_admin_skip,
+            *no_voice_skip,
         )
 
     if is_admin_key(selected_key):
@@ -66,6 +74,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),  # init_panel
             gr.update(visible=False),  # lang_panel
             gr.update(visible=False),  # questionnaire_panel
+            gr.update(visible=False),  # voice_panel
             gr.update(visible=True),   # admin_panel
             gr.update(visible=False),  # main_ui
             gr.update(visible=False),  # expired_panel
@@ -79,6 +88,7 @@ def continue_with_key(raw_user_key: str):
             profile_md,
             q_md,
             hist_md,
+            *no_voice_skip,
         )
 
     if not is_user_key_registered(selected_key):
@@ -92,12 +102,14 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
             *no_admin_skip,
+            *no_voice_skip,
         )
 
     user_status = (get_user_status(selected_key) or "").strip().lower()
@@ -112,12 +124,14 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
             *no_admin_skip,
+            *no_voice_skip,
         )
 
     now = time.monotonic()
@@ -135,12 +149,14 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
             *no_admin_skip,
+            *no_voice_skip,
         )
 
     q_state = load_questionnaire_state(selected_key)
@@ -153,6 +169,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),  # init_panel
             gr.update(visible=True),   # lang_panel
             gr.update(visible=False),  # questionnaire_panel
+            gr.update(visible=False),  # voice_panel
             gr.update(visible=False),  # admin_panel
             gr.update(visible=False),  # main_ui
             gr.update(visible=False),  # expired_panel
@@ -162,32 +179,33 @@ def continue_with_key(raw_user_key: str):
             *no_conv_skip,
             *no_q_skip,
             *no_admin_skip,
+            *no_voice_skip,
         )
 
     saved_lang = q_state.get("language") or "en"
 
     if q_state.get("completed") and not unanswered_indices(saved_ratings):
-        conv = enter_conversation_updates(selected_key, saved_lang)
+        v_upd = _voice_panel_updates(selected_key, saved_lang)
         return (
-            conv[0],
-            conv[1],
-            conv[2],
-            conv[3],
-            conv[4],
-            conv[5],
-            conv[6],
-            conv[7],
+            v_upd[0],
+            v_upd[1],
+            v_upd[2],
+            v_upd[3],
+            v_upd[4],
+            v_upd[5],
+            v_upd[6],
+            v_upd[7],
+            v_upd[8],
             gr.skip(),
             gr.skip(),
-            conv[12],
-            conv[11],
-            conv[8],
-            conv[9],
-            conv[10],
-            conv[13],
-            True,
+            v_upd[13],
+            *no_conv_skip,
             *no_q_skip,
             *no_admin_skip,
+            v_upd[9],
+            v_upd[10],
+            v_upd[11],
+            v_upd[12],
         )
 
     q_ui = open_questionnaire_updates(
@@ -202,6 +220,7 @@ def continue_with_key(raw_user_key: str):
         q_ui[2],
         q_ui[3],
         q_ui[4],
+        gr.update(visible=False),  # voice_panel
         q_ui[5],
         q_ui[6],
         q_ui[7],
@@ -211,6 +230,7 @@ def continue_with_key(raw_user_key: str):
         *no_conv_skip,
         *q_ui[11:],
         *no_admin_skip,
+        *no_voice_skip,
     )
 
 
@@ -258,9 +278,31 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
     )
 
 
+def _voice_panel_updates(selected_key: str, lang_val: str, err_visible: bool = False, err_msg: str = ""):
+    t = voice_panel_texts(lang_val)
+    saved_voice = get_key_voice_gender(selected_key, default="male")
+    return (
+        gr.update(value=lang_val, interactive=False),
+        gr.update(value=selected_key, interactive=False),
+        gr.update(visible=False),  # init_panel
+        gr.update(visible=False),  # lang_panel
+        gr.update(visible=False),  # questionnaire_panel
+        gr.update(visible=True),   # voice_panel
+        gr.update(visible=False),  # admin_panel
+        gr.update(visible=False),  # main_ui
+        gr.update(visible=False),  # expired_panel
+        gr.update(value=t["header"]),
+        gr.update(choices=t["choices"], label=t["label"], value=saved_voice),
+        gr.update(value=t["back"]),
+        gr.update(value=t["continue"]),
+        gr.update(value=err_msg, visible=err_visible),
+    )
+
+
 def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answers):
     selected_key = normalize_user_key(raw_user_key)
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
+    no_voice_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip())
 
     if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         err_msg = "Error: Missing or unregistered participant key."
@@ -273,9 +315,11 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             err_msg,
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
+            *no_voice_skip,
         )
 
     ratings = pad_ratings(list(answers))
@@ -292,13 +336,61 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             status_md,
             gr.skip(),
             *no_conv_skip,
+            *no_voice_skip,
         )
 
     save_questionnaire_state(selected_key, lang_val, ratings, completed=True)
-    conv = enter_conversation_updates(selected_key, lang_val)
+    v_upd = _voice_panel_updates(selected_key, lang_val)
+    return (
+        v_upd[0],
+        v_upd[1],
+        v_upd[2],
+        v_upd[3],
+        v_upd[4],
+        v_upd[5],
+        v_upd[6],
+        v_upd[7],
+        v_upd[8],
+        gr.skip(),
+        v_upd[13],
+        *no_conv_skip,
+        v_upd[9],
+        v_upd[10],
+        v_upd[11],
+        v_upd[12],
+    )
+
+
+def confirm_voice_and_enter_chat(voice_choice: Optional[str], raw_user_key: str, lang_val: str):
+    selected_key = normalize_user_key(raw_user_key)
+    if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
+        err_msg = "Error: Missing or unregistered participant key."
+        return (
+            gr.skip(),
+            gr.skip(),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            err_msg,
+            gr.update(value=err_msg, visible=True),
+            gr.skip(),
+            False,
+            gr.skip(),
+        )
+
+    saved_voice = set_key_voice_gender(selected_key, voice_choice)
+    conv = enter_conversation_updates(selected_key, lang_val, saved_voice)
     return (
         conv[0],
         conv[1],
@@ -308,12 +400,13 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
         conv[5],
         conv[6],
         conv[7],
-        gr.skip(),
-        conv[12],
-        conv[11],
         conv[8],
         conv[9],
         conv[10],
+        conv[11],
+        conv[12],
         conv[13],
+        conv[14],
         True,
+        conv[15],
     )

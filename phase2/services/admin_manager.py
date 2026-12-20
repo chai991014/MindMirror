@@ -34,6 +34,12 @@ from phase2.services.session_manager import (
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 load_dotenv(REPO_ROOT / ".env")
 
+VOICE_GENDER_CHOICES: tuple[str, str] = ("male", "female")
+VOICE_GENDER_TO_NAME: dict[str, str] = {
+    "male": "Puck",
+    "female": "Aoede",
+}
+
 
 def get_admin_key() -> str:
     raw = os.environ.get("ADMIN_KEY", "")
@@ -151,6 +157,57 @@ def get_key_language(user_key: str, default: str = "en") -> str:
             return last_lang
 
     return default
+
+
+def normalize_voice_gender(raw_voice: Optional[str], default: str = "male") -> str:
+    val = (raw_voice or "").strip().lower()
+    if val in ("male", "m", "man", "男"):
+        return "male"
+    if val in ("female", "f", "woman", "女"):
+        return "female"
+    return default if default in VOICE_GENDER_TO_NAME else "male"
+
+
+def voice_gender_to_live_name(raw_voice: Optional[str]) -> str:
+    return VOICE_GENDER_TO_NAME[normalize_voice_gender(raw_voice)]
+
+
+def get_key_voice_gender(user_key: str, default: str = "male") -> str:
+    key = normalize_user_key(user_key)
+    if not key:
+        return default
+    meta_path = _user_meta_file_path(key)
+    if meta_path.exists():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(meta, dict) and meta.get("voice_gender"):
+                return normalize_voice_gender(str(meta["voice_gender"]), default=default)
+        except (OSError, json.JSONDecodeError):
+            pass
+    return default
+
+
+def set_key_voice_gender(user_key: str, raw_voice: Optional[str]) -> str:
+    key = normalize_user_key(user_key)
+    gender = normalize_voice_gender(raw_voice)
+    if not key:
+        return gender
+    meta_path = _user_meta_file_path(key)
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta: dict = {}
+    if meta_path.exists():
+        try:
+            loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                meta = loaded
+        except (OSError, json.JSONDecodeError):
+            meta = {}
+    meta.setdefault("key", key)
+    meta.setdefault("created_at", datetime.now(timezone.utc).isoformat())
+    meta["voice_gender"] = gender
+    meta["updated_at"] = datetime.now(timezone.utc).isoformat()
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return gender
 
 
 def register_user_key(raw_key: Optional[str]) -> tuple[bool, str, str]:
@@ -275,6 +332,7 @@ def admin_view_profile(target_key: Optional[str]) -> str:
     u_status = get_user_status(key)
     q_state = load_questionnaire_state(key)
     lang = get_key_language(k := key, default="en")
+    voice_gender = get_key_voice_gender(key, default="male")
     completed = bool(q_state and q_state.get("completed"))
     q_status = "Completed" if completed else ("In Progress" if q_state else "Not Started")
     turns_count = len(get_or_load_key_history(key))
@@ -299,6 +357,7 @@ def admin_view_profile(target_key: Optional[str]) -> str:
         f"- **User Status:** `{u_status}`",
         f"- **Created At:** `{created_at}`",
         f"- **Language:** `{lang}`",
+        f"- **Voice:** `{voice_gender}` (`{voice_gender_to_live_name(voice_gender)}`)",
         f"- **BFI-44 Status:** `{q_status}`",
         f"- **Conversation Turns:** `{turns_count}`",
         f"- **OCEAN (0–1):** " + ", ".join(f"`{trait[0].upper()}={ocean[trait]}`" for trait in OCEAN_COLS),
