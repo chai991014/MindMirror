@@ -19,65 +19,65 @@ STUCK_FRAME_RMS_REPEAT_LIMIT: int = 8
 SEND_CHUNK_BYTES: int = 3200
 
 # Stream concurrency, session lease, and silence-nudge defaults
-MAX_CONCURRENT_SESSIONS: int = 3
-KEY_LEASE_TTL_SEC: float = 15.0
+MAX_CONCURRENT_SESSIONS: int = 5
+KEY_LEASE_TTL_SEC: float = 60.0
 MAX_SILENCE_NUDGES: int = 3
 SILENCE_NUDGE_SEC: float = 10.0
-#
-# # Stage transition thresholds
-# MIN_VALID_TURN_SEC: float = 2.0
+
+# Stage transition thresholds
+MIN_VALID_TURN_SEC: float = 2.0
+STAGE_TRANSITION_CONFIGS: dict[str, dict[str, float | int]] = {
+    "Stage 1: Rapport & Baseline": {
+        "min_audio_sec": 60.0,
+        "target_audio_sec": 90.0,
+        "min_turns": 4,
+        "max_turns": 12,
+    },
+    "Stage 2: Cognitive Probe": {
+        "min_audio_sec": 120.0,
+        "target_audio_sec": 180.0,
+        "min_turns": 6,
+        "max_turns": 18,
+    },
+    "Stage 3: Friction Probe": {
+        "min_audio_sec": 120.0,
+        "target_audio_sec": 180.0,
+        "min_turns": 6,
+        "max_turns": 18,
+    },
+    "Stage 4: Session Closure": {
+        "min_audio_sec": 20.0,
+        "target_audio_sec": 45.0,
+        "min_turns": 2,
+        "max_turns": 6,
+    },
+}
+
+# # Stage transition thresholds (temporary debug preset)
+# MIN_VALID_TURN_SEC: float = 1.0
 # STAGE_TRANSITION_CONFIGS: dict[str, dict[str, float | int]] = {
 #     "Stage 1: Rapport & Baseline": {
-#         "min_audio_sec": 60.0,
-#         "target_audio_sec": 90.0,
-#         "min_turns": 4,
-#         "max_turns": 12,
-#     },
-#     "Stage 2: Cognitive Probe": {
-#         "min_audio_sec": 120.0,
-#         "target_audio_sec": 180.0,
-#         "min_turns": 6,
-#         "max_turns": 18,
-#     },
-#     "Stage 3: Friction Probe": {
-#         "min_audio_sec": 120.0,
-#         "target_audio_sec": 180.0,
-#         "min_turns": 6,
-#         "max_turns": 18,
-#     },
-#     "Stage 4: Session Closure": {
-#         "min_audio_sec": 20.0,
-#         "target_audio_sec": 45.0,
+#         "min_audio_sec": 1.0,
+#         "target_audio_sec": 3.0,
 #         "min_turns": 2,
 #         "max_turns": 6,
 #     },
+#     "Stage 2: Cognitive Probe": {
+#         "min_audio_sec": 1.0,
+#         "target_audio_sec": 999.0,
+#         "min_turns": 2,
+#         "max_turns": 2,
+#     },
+#     "Stage 3: Friction Probe": {
+#         "min_audio_sec": 1.0,
+#         "target_audio_sec": 3.0,
+#         "min_turns": 2,
+#         "max_turns": 6,
+#     },
+#     "Stage 4: Session Closure": {
+#         "min_audio_sec": 1.0,
+#         "target_audio_sec": 2.0,
+#         "min_turns": 2,
+#         "max_turns": 3,
+#     },
 # }
-
-# Stage transition thresholds (temporary debug preset)
-MIN_VALID_TURN_SEC: float = 1.0
-STAGE_TRANSITION_CONFIGS: dict[str, dict[str, float | int]] = {
-    "Stage 1: Rapport & Baseline": {
-        "min_audio_sec": 1.0,
-        "target_audio_sec": 3.0,
-        "min_turns": 2,
-        "max_turns": 6,
-    },
-    "Stage 2: Cognitive Probe": {
-        "min_audio_sec": 1.0,
-        "target_audio_sec": 999.0,
-        "min_turns": 2,
-        "max_turns": 2,
-    },
-    "Stage 3: Friction Probe": {
-        "min_audio_sec": 1.0,
-        "target_audio_sec": 3.0,
-        "min_turns": 2,
-        "max_turns": 6,
-    },
-    "Stage 4: Session Closure": {
-        "min_audio_sec": 1.0,
-        "target_audio_sec": 2.0,
-        "min_turns": 2,
-        "max_turns": 3,
-    },
-}
