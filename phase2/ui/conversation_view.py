@@ -181,13 +181,17 @@ def build_profile_summary_markdown(
             pred_block = (
                 f"- **模型预测 (MirrorNet)：** {mirror_str}\n"
                 f"- **模型预测 (Acoustic LGBM)：** {lgbm_str}\n\n"
-                f"\n> ⚠️ **本次测试已完成，仅支持查看档案与预测结果。**\n\n"
+                "---\n"
+                "*OCEAN 说明（0–1）：O 开放性、C 尽责性、E 外向性、A 宜人性、N 神经质（情绪波动倾向）。*\n"
+                f"> ⚠️ **本次测试已完成，仅支持查看档案与预测结果。**\n\n"
             )
         else:
             pred_block = (
                 f"- **Model Pred (MirrorNet):** {mirror_str}\n"
                 f"- **Model Pred (Acoustic LGBM):** {lgbm_str}\n\n"
-                f"\n> ⚠️ **Session completed — read-only profile & predictions.**\n\n"
+                "---\n"
+                "*OCEAN guide (0–1): O = Openness, C = Conscientiousness, E = Extraversion, A = Agreeableness, N = Neuroticism.*\n"
+                f"> ⚠️ **Session completed — read-only profile & predictions.**\n\n"
             )
     else:
         if is_zh:
