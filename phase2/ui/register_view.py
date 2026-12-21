@@ -45,6 +45,35 @@ OCCUPATION_CHOICES = [
     ("Prefer not to say / 不愿透露", "prefer_not_to_say"),
 ]
 
+_AGE_LABEL_MAP = {v: k for k, v in AGE_CHOICES}
+_RACE_LABEL_MAP = {v: k for k, v in RACE_CHOICES}
+_EDU_LABEL_MAP = {v: k for k, v in EDUCATION_CHOICES}
+_OCC_LABEL_MAP = {v: k for k, v in OCCUPATION_CHOICES}
+
+
+def _split_bilingual_label(label: str, lang_val: str = "en") -> str:
+    if " / " not in label:
+        return label
+    en_part, zh_part = label.split(" / ", 1)
+    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    return zh_part.strip() if is_zh else en_part.strip()
+
+
+def format_profile_field_label(
+    field: str,
+    raw_value: Optional[str],
+    lang_val: str = "en",
+    bilingual: bool = True,
+) -> str:
+    val = (raw_value or "prefer_not_to_say").strip() or "prefer_not_to_say"
+    maps = {
+        "age": _AGE_LABEL_MAP,
+        "race": _RACE_LABEL_MAP,
+        "education_level": _EDU_LABEL_MAP,
+        "occupation": _OCC_LABEL_MAP,
+    }
+    label = maps.get(field, {}).get(val, val)
+    return label if bilingual else _split_bilingual_label(label, lang_val)
 
 
 def build_register_panel():

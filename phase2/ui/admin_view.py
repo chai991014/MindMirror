@@ -25,10 +25,10 @@ def build_admin_panel():
                 )
                 admin_exit_btn = gr.Button(
                     "Back to Start Screen",
-                    variant="secondary",
+                    variant="primary",
                 )
 
-        with gr.Row(equal_height=True):
+        with gr.Row(equal_height=True, visible=False):
             with gr.Column(scale=3):
                 admin_add_key_box = gr.Textbox(
                     label="New User Key",

@@ -26,8 +26,10 @@ from phase2.services.session_manager import (
     normalize_user_key,
     remaining_lease_sec,
     start_conversation_lease,
+    user_dir,
     user_log_path,
 )
+from phase2.ui.register_view import format_profile_field_label
 
 
 def _format_ocean_compact(scores: Optional[dict]) -> str:
@@ -109,16 +111,6 @@ def refresh_ocean_on_enter(locked_key: Optional[str], lang_val: Optional[str], m
     return md, md
 
 
-def refresh_ocean_on_enter(locked_key: Optional[str], lang_val: Optional[str], main_ui_visible: bool):
-    if not main_ui_visible:
-        return gr.skip(), gr.skip()
-    key = normalize_user_key(locked_key)
-    if not key:
-        return gr.skip(), gr.skip()
-    md = build_ocean_scores_markdown(key, lang_val or "en")
-    return md, md
-
-
 def enter_conversation_updates(
     selected_key: str,
     selected_lang: str,
@@ -150,6 +142,51 @@ def enter_conversation_updates(
     )
 
 
+def build_profile_summary_markdown(user_key: Optional[str], lang_val: str = "en") -> str:
+    key = normalize_user_key(user_key)
+    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    if not key:
+        return "### Profile & BFI-44 OCEAN\n- *No key*" if not is_zh else "### 个人资料与 BFI-44 OCEAN\n- *未选择 Key*"
+
+    meta_path = user_dir(key) / "user.json"
+    profile: dict = {}
+    if meta_path.exists():
+        try:
+            loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("profile"), dict):
+                profile = loaded["profile"]
+        except (OSError, json.JSONDecodeError):
+            profile = {}
+
+    age_val = format_profile_field_label("age", profile.get("age"), lang_val, bilingual=False)
+    race_val = format_profile_field_label("race", profile.get("race"), lang_val, bilingual=False)
+    edu_val = format_profile_field_label("education_level", profile.get("education_level"), lang_val, bilingual=False)
+    occ_val = format_profile_field_label("occupation", profile.get("occupation"), lang_val, bilingual=False)
+    q_state = load_questionnaire_state(key)
+    ocean = get_ocean_display_map(q_state)
+    ocean_line = ", ".join(
+        f"`{trait[0].upper()}={ocean[trait]}`" for trait in OCEAN_COLS
+    )
+
+    if is_zh:
+        return (
+            f"### 个人资料与音色设置 — `{key}`\n"
+            f"- **年龄：** `{age_val}`\n"
+            f"- **族群/背景：** `{race_val}`\n"
+            f"- **学历：** `{edu_val}`\n"
+            f"- **职业：** `{occ_val}`\n"
+            f"- **BFI-44 OCEAN (0–1)：** {ocean_line}"
+        )
+    return (
+        f"### Profile & Voice — `{key}`\n"
+        f"- **Age:** `{age_val}`\n"
+        f"- **Race / Background:** `{race_val}`\n"
+        f"- **Education:** `{edu_val}`\n"
+        f"- **Occupation:** `{occ_val}`\n"
+        f"- **BFI-44 OCEAN (0–1):** {ocean_line}"
+    )
+
+
 def voice_panel_texts(lang_val: str) -> dict:
     is_zh = str(lang_val or "").strip().lower().startswith("zh")
     if is_zh:
@@ -169,9 +206,10 @@ def voice_panel_texts(lang_val: str) -> dict:
     }
 
 
-def build_voice_panel():
+def build_profile_panel():
     t = voice_panel_texts("en")
-    with gr.Column(visible=False) as voice_panel:
+    with gr.Column(visible=False) as profile_panel:
+        profile_summary_md = gr.Markdown(build_profile_summary_markdown("", "en"))
         voice_header_md = gr.Markdown(t["header"])
         voice_radio = gr.Radio(
             choices=t["choices"],
@@ -184,12 +222,18 @@ def build_voice_panel():
             voice_continue_btn = gr.Button(t["continue"], variant="primary")
 
     return {
-        "voice_panel": voice_panel,
+        "profile_panel": profile_panel,
+        "voice_panel": profile_panel,
+        "profile_summary_md": profile_summary_md,
         "voice_header_md": voice_header_md,
         "voice_radio": voice_radio,
         "voice_back_btn": voice_back_btn,
         "voice_continue_btn": voice_continue_btn,
     }
+
+
+def build_voice_panel():
+    return build_profile_panel()
 
 
 def _render_speaking_wave_html(is_speaking: bool, rms_level: float) -> str:

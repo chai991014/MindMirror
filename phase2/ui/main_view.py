@@ -26,7 +26,7 @@ from phase2.ui.controller import (
 from phase2.ui.consent_view import build_consent_panel
 from phase2.ui.conversation_view import (
     build_conversation_panel,
-    build_voice_panel,
+    build_profile_panel,
     refresh_ocean_on_enter,
     sync_transcript,
 )
@@ -61,7 +61,7 @@ def build_ui(
         consent_checks = consent["consent_checks"]
         admin = build_admin_panel()
         quest = build_questionnaire_panel()
-        voice = build_voice_panel()
+        profile = build_profile_panel()
         conv = build_conversation_panel(handler)
         last_ocean_md_state = gr.State("")
 
@@ -143,7 +143,7 @@ def build_ui(
                 auth["lang_panel"],
                 consent["consent_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 reg["register_panel"],
                 admin["admin_panel"],
                 auth["init_error_box"],
@@ -159,7 +159,7 @@ def build_ui(
                 auth["lang_panel"],
                 consent["consent_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 admin["admin_panel"],
                 reg["register_panel"],
                 conv["main_ui"],
@@ -183,7 +183,7 @@ def build_ui(
                 auth["lang_panel"],
                 consent["consent_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 reg["register_panel"],
                 admin["admin_panel"],
                 auth["init_error_box"],
@@ -221,7 +221,7 @@ def build_ui(
                 auth["lang_panel"],
                 consent["consent_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],
                 auth["expired_panel"],
@@ -240,10 +240,11 @@ def build_ui(
                 admin["admin_profile_md"],
                 admin["admin_q_md"],
                 admin["admin_hist_md"],
-                voice["voice_header_md"],
-                voice["voice_radio"],
-                voice["voice_back_btn"],
-                voice["voice_continue_btn"],
+                profile["profile_summary_md"],
+                profile["voice_header_md"],
+                profile["voice_radio"],
+                profile["voice_back_btn"],
+                profile["voice_continue_btn"],
             ],
             queue=False,
         )
@@ -258,7 +259,7 @@ def build_ui(
                 auth["lang_panel"],
                 consent["consent_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],
                 auth["expired_panel"],
@@ -304,7 +305,7 @@ def build_ui(
                 auth["expired_panel"],
                 quest["q_header_md"],
                 quest["q_status_md"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 consent["consent_error_box"],
                 *q_boxes,
             ],
@@ -319,7 +320,7 @@ def build_ui(
                 auth["lang_panel"],
                 consent["consent_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 reg["register_panel"],
                 admin["admin_panel"],
                 auth["init_error_box"],
@@ -345,7 +346,7 @@ def build_ui(
                 auth["lang_panel"],
                 consent["consent_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],
                 auth["expired_panel"],
@@ -357,37 +358,38 @@ def build_ui(
                 session_id_state,
                 conv["expiry_countdown_box"],
                 main_ui_visible_state,
-                voice["voice_header_md"],
-                voice["voice_radio"],
-                voice["voice_back_btn"],
-                voice["voice_continue_btn"],
+                profile["profile_summary_md"],
+                profile["voice_header_md"],
+                profile["voice_radio"],
+                profile["voice_back_btn"],
+                profile["voice_continue_btn"],
             ],
             queue=False,
         )
 
-        voice["voice_back_btn"].click(
+        profile["voice_back_btn"].click(
             fn=lambda: (
                 gr.update(visible=False),
                 gr.update(visible=True),
             ),
             inputs=None,
             outputs=[
-                voice["voice_panel"],
+                profile["profile_panel"],
                 quest["questionnaire_panel"],
             ],
             queue=False,
         )
 
-        voice["voice_continue_btn"].click(
+        profile["voice_continue_btn"].click(
             fn=confirm_voice_and_enter_chat,
-            inputs=[voice["voice_radio"], auth["user_key_box"], conv["lang_dd"]],
+            inputs=[profile["voice_radio"], auth["user_key_box"], conv["lang_dd"]],
             outputs=[
                 conv["lang_dd"],
                 conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],
                 auth["expired_panel"],
@@ -425,7 +427,7 @@ def build_ui(
                 auth["lang_panel"],
                 consent["consent_panel"],
                 quest["questionnaire_panel"],
-                voice["voice_panel"],
+                profile["profile_panel"],
                 reg["register_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],

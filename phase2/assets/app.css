@@ -4,8 +4,8 @@
     max-width: 100% !important;
     box-sizing: border-box !important;
     height: auto !important;
-    min-height: 350px !important;
-    max-height: 350px !important;
+    min-height: 0 !important;
+    max-height: none !important;
     padding: 8px 12px 12px 12px !important;
     position: relative !important;
     z-index: 2 !important;
@@ -28,25 +28,16 @@
 /* Waveform container height (adjust height/min-height/max-height here to resize) */
 #voice-stream .gradio-webrtc-waveContainer,
 #voice-stream .wave-container {
-    width: 100% !important;
-    height: 250px !important;
-    min-height: 250px !important;
-    max-height: 250px !important;
+    display: none !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    max-height: 0 !important;
     overflow: hidden !important;
-    position: relative !important;
 }
 
 /* Waveform SVG sizing and vertical offset */
 #voice-stream .wave-svg {
-    width: 100% !important;
-    height: 300px !important;
-    min-height: 300px !important;
-    max-height: 300px !important;
-    overflow: visible !important;
-    position: relative !important;
-    top: 0 !important;
-    margin-top: 0px !important;
-    transform: none !important;
+    display: none !important;
 }
 
 /* Action + mute buttons in a compact horizontal row */
