@@ -17,6 +17,7 @@ from phase2.core.audio_utils import (
     sanitize_pcm16_bytes,
 )
 from phase2.core.config import (
+    KEY_LEASE_TTL_SEC,
     MAX_CONCURRENT_SESSIONS,
     MAX_SILENCE_NUDGES,
     MIN_VALID_TURN_SEC,
@@ -253,6 +254,41 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         async with ACTIVE_HANDLERS_LOCK:
             ACTIVE_HANDLERS.pop(self._instance_id, None)
 
+    async def _close_stale_handlers_for_key(self) -> None:
+        if not self._session_key:
+            return
+        lease_info = ACTIVE_KEY_LEASES.get(self._session_key)
+        active_sid = lease_info.get("session_id") if isinstance(lease_info, dict) else None
+        if active_sid and active_sid != self._client_session_id:
+            return
+
+        stale: list[LiveGeminiStreamHandler] = []
+        async with ACTIVE_HANDLERS_LOCK:
+            for h in ACTIVE_HANDLERS.values():
+                if (
+                    h is not self
+                    and not h._closed
+                    and (h._session_key or "").strip().lower() == self._session_key
+                    and (h._client_session_id or "").strip() != (self._client_session_id or "").strip()
+                ):
+                    stale.append(h)
+
+        for h in stale:
+            h._closed = True
+            h._session_finished = True
+            async with h._conn_lock:
+                await h._close_session_locked()
+            await h._unregister_active_handler()
+            try:
+                h._out_queue.put_nowait(None)
+            except asyncio.QueueFull:
+                pass
+            print(
+                f"[LIVE_STREAM] Preempted stale handler key={self._session_key} "
+                f"old_sid={h._client_session_id} new_sid={self._client_session_id}",
+                flush=True,
+            )
+
     async def _close_session_locked(self) -> None:
         for task in (self._goodbye_finalize_task, self._nudge_task, self._recv_task):
             if task is not None and not task.done():
@@ -412,6 +448,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 self._language = str(args[0] or "en")
 
             await self._register_active_handler()
+            await self._close_stale_handlers_for_key()
             touch_key_lease(self._session_key, self._client_session_id)
 
             if self._session_key and get_user_status(self._session_key) == "completed":
@@ -888,11 +925,27 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 if self._capture.in_speech or self._bot_turn_active or not self._out_queue.empty():
                     continue
 
-                if self._silence_nudges_sent >= MAX_SILENCE_NUDGES:
-                    continue
-
                 last_ref = max(float(lease_info.get("last_seen", now_ts)), float(self._last_activity_ts))
                 silent_for = now_ts - last_ref
+
+                if self._silence_nudges_sent >= MAX_SILENCE_NUDGES:
+                    if silent_for >= KEY_LEASE_TTL_SEC:
+                        print(
+                            f"[SILENCE_RECYCLE] closing idle session silent_for={silent_for:.1f}s "
+                            f"key={self._session_key} sid={self._client_session_id}",
+                            flush=True,
+                        )
+                        clear_conversation_lease(self._session_key, self._client_session_id)
+                        self._closed = True
+                        async with self._conn_lock:
+                            await self._close_session_locked()
+                        await self._unregister_active_handler()
+                        try:
+                            self._out_queue.put_nowait(None)
+                        except asyncio.QueueFull:
+                            pass
+                        return
+                    continue
 
                 if silent_for >= SILENCE_NUDGE_SEC:
                     attempt = self._silence_nudges_sent + 1
@@ -938,6 +991,14 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             await self._ensure_session()
         if self._session is None:
             return
+
+        lease_info = ACTIVE_KEY_LEASES.get(self._session_key)
+        if isinstance(lease_info, dict):
+            active_sid = str(lease_info.get("session_id") or "").strip()
+            if active_sid and active_sid != self._client_session_id:
+                self._user_speaking = False
+                self._user_rms_level = 0.0
+                return
 
         src_sr, samples = frame
         norm = normalize_mono_float32(samples)

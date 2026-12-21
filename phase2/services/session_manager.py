@@ -87,6 +87,9 @@ def start_conversation_lease(user_key: str, session_id: str, now: Optional[float
         return
     ts = now if now is not None else time.monotonic()
     prune_expired_leases(ts)
+    prev = ACTIVE_KEY_LEASES.get(key)
+    if isinstance(prev, dict) and prev.get("session_id") not in (None, sid):
+        set_bot_playing_state(key, False)
     ACTIVE_KEY_LEASES[key] = {"session_id": sid, "last_seen": ts}
 
 

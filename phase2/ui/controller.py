@@ -1,4 +1,3 @@
-import time
 from typing import Optional
 
 import gradio as gr
@@ -24,11 +23,7 @@ from phase2.services.questionnaire_store import (
     save_questionnaire_state,
     unanswered_indices,
 )
-from phase2.services.session_manager import (
-    ACTIVE_KEY_LEASES,
-    normalize_user_key,
-    prune_expired_leases,
-)
+from phase2.services.session_manager import normalize_user_key
 from phase2.ui.consent_view import (
     CONSENT_VERSION,
     consent_items_for_lang,
@@ -165,32 +160,6 @@ def continue_with_key(raw_user_key: str):
     user_status = (get_user_status(selected_key) or "").strip().lower()
     if user_status == "completed":
         err_msg = f"Error: Key '{selected_key}' has already completed the session and cannot log in again."
-        return (
-            gr.skip(),
-            gr.skip(),
-            gr.update(visible=True),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.skip(),
-            gr.skip(),
-            gr.update(value=err_msg, visible=True),
-            *no_conv_skip,
-            *no_q_skip,
-            *no_admin_skip,
-            *no_voice_skip,
-        )
-
-    now = time.monotonic()
-    prune_expired_leases(now)
-    existing = ACTIVE_KEY_LEASES.get(selected_key)
-    if existing:
-        existing_sid = existing.get("session_id", "active")
-        err_msg = f"Error: Key '{selected_key}' is currently active on another device (Session {existing_sid})."
         return (
             gr.skip(),
             gr.skip(),

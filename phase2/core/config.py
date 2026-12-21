@@ -20,7 +20,7 @@ SEND_CHUNK_BYTES: int = 3200
 
 # Stream concurrency, session lease, and silence-nudge defaults
 MAX_CONCURRENT_SESSIONS: int = 5
-KEY_LEASE_TTL_SEC: float = 60.0
+KEY_LEASE_TTL_SEC: float = 300.0
 MAX_SILENCE_NUDGES: int = 3
 SILENCE_NUDGE_SEC: float = 10.0
 
@@ -52,32 +52,3 @@ STAGE_TRANSITION_CONFIGS: dict[str, dict[str, float | int]] = {
         "max_turns": 6,
     },
 }
-
-# # Stage transition thresholds (temporary debug preset)
-# MIN_VALID_TURN_SEC: float = 1.0
-# STAGE_TRANSITION_CONFIGS: dict[str, dict[str, float | int]] = {
-#     "Stage 1: Rapport & Baseline": {
-#         "min_audio_sec": 1.0,
-#         "target_audio_sec": 3.0,
-#         "min_turns": 2,
-#         "max_turns": 6,
-#     },
-#     "Stage 2: Cognitive Probe": {
-#         "min_audio_sec": 1.0,
-#         "target_audio_sec": 999.0,
-#         "min_turns": 2,
-#         "max_turns": 2,
-#     },
-#     "Stage 3: Friction Probe": {
-#         "min_audio_sec": 1.0,
-#         "target_audio_sec": 3.0,
-#         "min_turns": 2,
-#         "max_turns": 6,
-#     },
-#     "Stage 4: Session Closure": {
-#         "min_audio_sec": 1.0,
-#         "target_audio_sec": 2.0,
-#         "min_turns": 2,
-#         "max_turns": 3,
-#     },
-# }

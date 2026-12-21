@@ -16,7 +16,6 @@ from phase2.services.session_manager import (
     format_messages,
     get_or_load_key_history,
     is_bot_audio_playing,
-    is_lease_valid,
     new_session_id,
     normalize_user_key,
     remaining_lease_sec,
@@ -156,26 +155,9 @@ def sync_transcript(
 
     key = normalize_user_key(locked_key)
 
-    status_now = get_user_status(key) if key else ""
-    lease_now = ACTIVE_KEY_LEASES.get(key)
-    if status_now == "completed" or (isinstance(lease_now, dict) and lease_now.get("session_id") != sid):
-        print(
-            f"[SYNC_DBG] key={key} sid={sid} main_ui_visible={main_ui_visible} "
-            f"status={status_now!r} lease={lease_now} prev_count={prev_count}",
-            flush=True,
-        )
-
     if key and get_user_status(key) == "completed":
-        print(
-            f"[COMPLETED_RETURN] key={key} sid={sid} main_ui_visible={main_ui_visible} lease_before={lease_now}",
-            flush=True,
-        )
         ACTIVE_KEY_LEASES.pop(key, None)
         reason_text = f"Session `{sid}` for key **`{key}`** has been completed."
-        print(
-            f"[COMPLETED_TRIGGER] key={key} sid={sid}",
-            flush=True,
-        )
         return (
             gr.skip(),
             prev_count,
@@ -188,24 +170,13 @@ def sync_transcript(
         )
 
     lease_info = ACTIVE_KEY_LEASES.get(key)
-    if not isinstance(lease_info, dict) or lease_info.get("session_id") != sid:
+    if not isinstance(lease_info, dict):
         return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
 
-    rem = remaining_lease_sec(key, sid)
-    valid = is_lease_valid(key, sid)
-    if rem <= 0 or not valid:
-        current_lease = ACTIVE_KEY_LEASES.get(key)
-        taken_over = isinstance(current_lease, dict) and current_lease.get("session_id") not in (None, sid)
-        if not taken_over:
-            ACTIVE_KEY_LEASES.pop(key, None)
+    active_sid = str(lease_info.get("session_id") or "").strip()
+    if active_sid and active_sid != sid:
         reason_text = (
-            f"Session `{sid}` for key **`{key}`** was claimed on another device."
-            if taken_over
-            else f"Session `{sid}` for key **`{key}`** expired due to inactivity."
-        )
-        print(
-            f"[EXPIRY_TRIGGER] key={key} sid={sid} taken_over={taken_over}",
-            flush=True,
+            f"Session `{sid}` for key **`{key}`** was replaced by a newer session (`{active_sid}`)."
         )
         return (
             gr.skip(),
@@ -214,12 +185,13 @@ def sync_transcript(
             gr.update(visible=False),
             gr.update(visible=True),
             reason_text,
-            "0s (Expired)",
+            "0s (Replaced)",
             idle_wave_html,
         )
 
     now_ts = time.monotonic()
     playing_now = is_bot_audio_playing(key, now_ts)
+    rem = remaining_lease_sec(key, sid)
     countdown_text = f"{rem}s (Playing)" if playing_now else f"{rem}s"
 
     is_speaking, rms_level = get_active_user_voice_state(key, sid)
