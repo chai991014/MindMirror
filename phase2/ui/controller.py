@@ -7,6 +7,7 @@ from phase2.services.admin_manager import (
     admin_refresh_updates,
     get_admin_key,
     get_key_consent,
+    get_key_language,
     get_key_voice_gender,
     get_user_status,
     is_admin_key,
@@ -160,25 +161,31 @@ def continue_with_key(raw_user_key: str):
 
     user_status = (get_user_status(selected_key) or "").strip().lower()
     if user_status == "completed":
-        err_msg = f"Error: Key '{selected_key}' has already completed the session and cannot log in again."
+        q_state = load_questionnaire_state(selected_key)
+        saved_lang = (q_state.get("language") if q_state else None) or get_key_language(selected_key, default="en")
+        v_upd = _voice_panel_updates(selected_key, saved_lang, read_only=True)
         return (
+            v_upd[0],
+            v_upd[1],
+            v_upd[2],
+            v_upd[3],
+            gr.update(visible=False),
+            v_upd[4],
+            v_upd[5],
+            v_upd[6],
+            v_upd[7],
+            v_upd[8],
             gr.skip(),
             gr.skip(),
-            gr.update(visible=True),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.update(visible=False),
-            gr.skip(),
-            gr.skip(),
-            gr.update(value=err_msg, visible=True),
+            v_upd[13],
             *no_conv_skip,
             *no_q_skip,
             *no_admin_skip,
-            *no_voice_skip,
+            v_upd[14],
+            v_upd[9],
+            v_upd[10],
+            v_upd[11],
+            v_upd[12],
         )
 
     q_state = load_questionnaire_state(selected_key)
@@ -383,10 +390,16 @@ def accept_consent_and_open_questionnaire(
     )
 
 
-def _voice_panel_updates(selected_key: str, lang_val: str, err_visible: bool = False, err_msg: str = ""):
+def _voice_panel_updates(
+        selected_key: str,
+        lang_val: str,
+        err_visible: bool = False,
+        err_msg: str = "",
+        read_only: bool = False,
+):
     t = voice_panel_texts(lang_val)
     saved_voice = get_key_voice_gender(selected_key, default="male")
-    summary_md = build_profile_summary_markdown(selected_key, lang_val)
+    summary_md = build_profile_summary_markdown(selected_key, lang_val, include_model_pred=read_only)
     return (
         gr.update(value=lang_val, interactive=False),
         gr.update(value=selected_key, interactive=False),
@@ -398,9 +411,9 @@ def _voice_panel_updates(selected_key: str, lang_val: str, err_visible: bool = F
         gr.update(visible=False),  # main_ui
         gr.update(visible=False),  # expired_panel
         gr.update(value=t["header"]),
-        gr.update(choices=t["choices"], label=t["label"], value=saved_voice),
+        gr.update(choices=t["choices"], label=t["label"], value=saved_voice, interactive=not read_only),
         gr.update(value=t["back"]),
-        gr.update(value=t["continue"]),
+        gr.update(value=t["continue"], interactive=not read_only),
         gr.update(value=err_msg, visible=err_visible),
         gr.update(value=summary_md),
     )

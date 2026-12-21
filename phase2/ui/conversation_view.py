@@ -142,7 +142,11 @@ def enter_conversation_updates(
     )
 
 
-def build_profile_summary_markdown(user_key: Optional[str], lang_val: str = "en") -> str:
+def build_profile_summary_markdown(
+        user_key: Optional[str],
+        lang_val: str = "en",
+        include_model_pred: bool = False,
+) -> str:
     key = normalize_user_key(user_key)
     is_zh = str(lang_val or "").strip().lower().startswith("zh")
     if not key:
@@ -168,6 +172,35 @@ def build_profile_summary_markdown(user_key: Optional[str], lang_val: str = "en"
         f"`{trait[0].upper()}={ocean[trait]}`" for trait in OCEAN_COLS
     )
 
+    pred_block = ""
+    if include_model_pred:
+        mirror_pred, lgbm_pred = _load_latest_pred_ocean(key)
+        mirror_str = _format_ocean_compact(mirror_pred)
+        lgbm_str = _format_ocean_compact(lgbm_pred)
+        if is_zh:
+            pred_block = (
+                f"- **模型预测 (MirrorNet)：** {mirror_str}\n"
+                f"- **模型预测 (Acoustic LGBM)：** {lgbm_str}\n\n"
+                f"\n> ⚠️ **本次测试已完成，仅支持查看档案与预测结果。**\n\n"
+            )
+        else:
+            pred_block = (
+                f"- **Model Pred (MirrorNet):** {mirror_str}\n"
+                f"- **Model Pred (Acoustic LGBM):** {lgbm_str}\n\n"
+                f"\n> ⚠️ **Session completed — read-only profile & predictions.**\n\n"
+            )
+    else:
+        if is_zh:
+            pred_block = (
+                "\n> ⚠️ **建议在安静的环境下尽量一次性完成本次交互测试，以获得更连贯的体验和稳定的语音效果。"
+                "若中途不便继续，之后随时可以使用同一 Key 登录，从上次中断处接着聊。**\n\n"
+            )
+        else:
+            pred_block = (
+                "\n> ⚠️ **For a smoother experience and consistent audio quality, we recommend completing this session "
+                "in one sitting in a quiet environment. If you need to step away, you can sign back in with "
+                "the same key anytime to pick up where you left off.**\n\n"
+            )
     if is_zh:
         return (
             f"### 个人资料与音色设置 — `{key}`\n"
@@ -175,7 +208,9 @@ def build_profile_summary_markdown(user_key: Optional[str], lang_val: str = "en"
             f"- **族群/背景：** `{race_val}`\n"
             f"- **学历：** `{edu_val}`\n"
             f"- **职业：** `{occ_val}`\n"
-            f"- **BFI-44 OCEAN (0–1)：** {ocean_line}"
+            f"- **BFI-44 OCEAN (0–1)：** {ocean_line}\n"
+            f"{pred_block}"
+            "---"
         )
     return (
         f"### Profile & Voice — `{key}`\n"
@@ -183,7 +218,9 @@ def build_profile_summary_markdown(user_key: Optional[str], lang_val: str = "en"
         f"- **Race / Background:** `{race_val}`\n"
         f"- **Education:** `{edu_val}`\n"
         f"- **Occupation:** `{occ_val}`\n"
-        f"- **BFI-44 OCEAN (0–1):** {ocean_line}"
+        f"- **BFI-44 OCEAN (0–1):** {ocean_line}\n\n"
+        f"{pred_block}"
+        "---"
     )
 
 

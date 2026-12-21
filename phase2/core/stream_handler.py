@@ -77,7 +77,7 @@ WebRTC.preprocess = _safe_webrtc_preprocess
 ACTIVE_HANDLERS: dict[str, "LiveGeminiStreamHandler"] = {}
 ACTIVE_HANDLERS_LOCK = asyncio.Lock()
 
-_SCORING_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mindmirror_score")
+_SCORING_EXECUTOR = ThreadPoolExecutor(max_workers=5, thread_name_prefix="mindmirror_score")
 _SCORING_TASKS: set[asyncio.Task] = set()
 
 
