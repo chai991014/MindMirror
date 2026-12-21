@@ -27,6 +27,7 @@ from phase2.ui.consent_view import build_consent_panel
 from phase2.ui.conversation_view import (
     build_conversation_panel,
     build_voice_panel,
+    sync_ocean_scores,
     sync_transcript,
 )
 from phase2.ui.questionnaire_view import (
@@ -53,6 +54,7 @@ def build_ui(
         session_id_state = gr.State(new_session_id())
         main_ui_visible_state = gr.State(False)
         voice_state = gr.State("male")
+        last_ocean_md_state = gr.State("")
 
         auth = build_auth_panels()
         reg = build_register_panel()
@@ -390,6 +392,7 @@ def build_ui(
                 conv["main_ui"],
                 auth["expired_panel"],
                 conv["chatbot"],
+                conv["ocean_scores_md"],
                 rendered_count_state,
                 session_id_state,
                 conv["status_box"],
@@ -444,6 +447,22 @@ def build_ui(
                 auth["expired_msg_box"],
                 conv["expiry_countdown_box"],
                 conv["speaking_wave"],
+            ],
+            queue=False,
+        )
+
+        ocean_timer = gr.Timer(3.0)
+        ocean_timer.tick(
+            fn=sync_ocean_scores,
+            inputs=[
+                conv["locked_key_box"],
+                conv["lang_dd"],
+                main_ui_visible_state,
+                last_ocean_md_state,
+            ],
+            outputs=[
+                conv["ocean_scores_md"],
+                last_ocean_md_state,
             ],
             queue=False,
         )
