@@ -15,11 +15,15 @@ from phase2.services.session_manager import new_session_id
 from phase2.ui.admin_view import build_admin_panel
 from phase2.ui.auth_view import back_to_key_entry, build_auth_panels, return_to_start
 from phase2.ui.controller import (
+    accept_consent_and_open_questionnaire,
     complete_questionnaire_and_continue,
     confirm_voice_and_enter_chat,
     continue_with_key,
-    select_language_for_questionnaire,
+    open_registration_from_start,
+    select_language_for_consent,
+    submit_user_registration,
 )
+from phase2.ui.consent_view import build_consent_panel
 from phase2.ui.conversation_view import (
     build_conversation_panel,
     build_voice_panel,
@@ -29,6 +33,7 @@ from phase2.ui.questionnaire_view import (
     build_questionnaire_panel,
     save_questionnaire_progress,
 )
+from phase2.ui.register_view import build_register_panel
 
 
 def build_ui(
@@ -50,6 +55,9 @@ def build_ui(
         voice_state = gr.State("male")
 
         auth = build_auth_panels()
+        reg = build_register_panel()
+        consent = build_consent_panel()
+        consent_checks = consent["consent_checks"]
         admin = build_admin_panel()
         quest = build_questionnaire_panel()
         voice = build_voice_panel()
@@ -131,8 +139,71 @@ def build_ui(
             outputs=[
                 auth["init_panel"],
                 auth["lang_panel"],
+                consent["consent_panel"],
                 quest["questionnaire_panel"],
+                voice["voice_panel"],
+                reg["register_panel"],
                 admin["admin_panel"],
+                auth["init_error_box"],
+            ],
+            queue=False,
+        )
+
+        auth["register_btn"].click(
+            fn=open_registration_from_start,
+            inputs=[auth["user_key_box"]],
+            outputs=[
+                auth["init_panel"],
+                auth["lang_panel"],
+                consent["consent_panel"],
+                quest["questionnaire_panel"],
+                voice["voice_panel"],
+                admin["admin_panel"],
+                reg["register_panel"],
+                conv["main_ui"],
+                auth["expired_panel"],
+                reg["reg_key_box"],
+                reg["reg_age_dd"],
+                reg["reg_race_dd"],
+                reg["reg_edu_dd"],
+                reg["reg_occ_dd"],
+                reg["reg_status_box"],
+                auth["init_error_box"],
+            ],
+            queue=False,
+        )
+
+        reg["reg_back_btn"].click(
+            fn=back_to_key_entry,
+            inputs=None,
+            outputs=[
+                auth["init_panel"],
+                auth["lang_panel"],
+                consent["consent_panel"],
+                quest["questionnaire_panel"],
+                voice["voice_panel"],
+                reg["register_panel"],
+                admin["admin_panel"],
+                auth["init_error_box"],
+            ],
+            queue=False,
+        )
+
+        reg["reg_submit_btn"].click(
+            fn=submit_user_registration,
+            inputs=[
+                reg["reg_key_box"],
+                reg["reg_age_dd"],
+                reg["reg_race_dd"],
+                reg["reg_edu_dd"],
+                reg["reg_occ_dd"],
+            ],
+            outputs=[
+                reg["register_panel"],
+                auth["lang_panel"],
+                auth["init_panel"],
+                reg["reg_status_box"],
+                auth["user_key_box"],
                 auth["init_error_box"],
             ],
             queue=False,
@@ -146,6 +217,7 @@ def build_ui(
                 conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
+                consent["consent_panel"],
                 quest["questionnaire_panel"],
                 voice["voice_panel"],
                 admin["admin_panel"],
@@ -175,20 +247,63 @@ def build_ui(
         )
 
         auth["start_lang_btn"].click(
-            fn=select_language_for_questionnaire,
+            fn=select_language_for_consent,
             inputs=[auth["lang_select_dd"], auth["user_key_box"]],
             outputs=[
                 conv["lang_dd"],
                 conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
+                consent["consent_panel"],
+                quest["questionnaire_panel"],
+                voice["voice_panel"],
+                admin["admin_panel"],
+                conv["main_ui"],
+                auth["expired_panel"],
+                auth["init_error_box"],
+                consent["consent_md"],
+                *consent_checks,
+                consent["consent_error_box"],
+            ],
+            queue=False,
+        )
+
+        consent["consent_back_btn"].click(
+            fn=lambda: (
+                gr.update(visible=False),
+                gr.update(visible=True),
+                gr.update(value="", visible=False),
+            ),
+            inputs=None,
+            outputs=[
+                consent["consent_panel"],
+                auth["lang_panel"],
+                consent["consent_error_box"],
+            ],
+            queue=False,
+        )
+
+        consent["consent_agree_btn"].click(
+            fn=accept_consent_and_open_questionnaire,
+            inputs=[
+                auth["user_key_box"],
+                conv["lang_dd"],
+                *consent_checks,
+            ],
+            outputs=[
+                conv["lang_dd"],
+                conv["locked_key_box"],
+                auth["init_panel"],
+                auth["lang_panel"],
+                consent["consent_panel"],
                 quest["questionnaire_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],
                 auth["expired_panel"],
                 quest["q_header_md"],
                 quest["q_status_md"],
-                auth["init_error_box"],
+                voice["voice_panel"],
+                consent["consent_error_box"],
                 *q_boxes,
             ],
             queue=False,
@@ -200,7 +315,10 @@ def build_ui(
             outputs=[
                 auth["init_panel"],
                 auth["lang_panel"],
+                consent["consent_panel"],
                 quest["questionnaire_panel"],
+                voice["voice_panel"],
+                reg["register_panel"],
                 admin["admin_panel"],
                 auth["init_error_box"],
             ],
@@ -223,6 +341,7 @@ def build_ui(
                 conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
+                consent["consent_panel"],
                 quest["questionnaire_panel"],
                 voice["voice_panel"],
                 admin["admin_panel"],
@@ -250,7 +369,10 @@ def build_ui(
                 gr.update(visible=True),
             ),
             inputs=None,
-            outputs=[voice["voice_panel"], quest["questionnaire_panel"]],
+            outputs=[
+                voice["voice_panel"],
+                quest["questionnaire_panel"],
+            ],
             queue=False,
         )
 
@@ -285,7 +407,10 @@ def build_ui(
             outputs=[
                 auth["init_panel"],
                 auth["lang_panel"],
+                consent["consent_panel"],
                 quest["questionnaire_panel"],
+                voice["voice_panel"],
+                reg["register_panel"],
                 admin["admin_panel"],
                 conv["main_ui"],
                 auth["expired_panel"],

@@ -13,18 +13,6 @@ def build_auth_panels():
             "Enter your participant key code to continue."
         )
 
-        user_key_box = gr.Textbox(
-            label="Participant Key",
-            placeholder="key",
-            lines=1,
-            interactive=True,
-        )
-
-        continue_btn = gr.Button(
-            "Continue",
-            variant="primary",
-        )
-
         init_error_box = gr.Textbox(
             label="Session Notice",
             value="",
@@ -32,6 +20,25 @@ def build_auth_panels():
             interactive=False,
             visible=False,
         )
+
+        user_key_box = gr.Textbox(
+            label="Participant Key",
+            placeholder="key",
+            lines=1,
+            interactive=True,
+        )
+
+        with gr.Row(equal_height=True):
+            register_btn = gr.Button(
+                "Register / 注册",
+                variant="secondary",
+                scale=1,
+            )
+            continue_btn = gr.Button(
+                "Continue / 继续",
+                variant="primary",
+                scale=1,
+            )
 
     with gr.Column(visible=False) as lang_panel:
         gr.Markdown(
@@ -68,6 +75,7 @@ def build_auth_panels():
     return {
         "init_panel": init_panel,
         "user_key_box": user_key_box,
+        "register_btn": register_btn,
         "continue_btn": continue_btn,
         "init_error_box": init_error_box,
         "lang_panel": lang_panel,
@@ -84,7 +92,10 @@ def back_to_key_entry():
     return (
         gr.update(visible=True),   # init_panel
         gr.update(visible=False),  # lang_panel
+        gr.update(visible=False),  # consent_panel
         gr.update(visible=False),  # questionnaire_panel
+        gr.update(visible=False),  # voice_panel
+        gr.update(visible=False),  # register_panel
         gr.update(visible=False),  # admin_panel
         gr.update(value="", visible=False),
     )
@@ -97,7 +108,10 @@ def return_to_start(locked_key: Optional[str], sid: Optional[str]):
     return (
         gr.update(visible=True),   # init_panel
         gr.update(visible=False),  # lang_panel
+        gr.update(visible=False),  # consent_panel
         gr.update(visible=False),  # questionnaire_panel
+        gr.update(visible=False),  # voice_panel
+        gr.update(visible=False),  # register_panel
         gr.update(visible=False),  # admin_panel
         gr.update(visible=False),  # main_ui
         gr.update(visible=False),  # expired_panel

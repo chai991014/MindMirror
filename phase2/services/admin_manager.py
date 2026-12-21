@@ -34,6 +34,7 @@ from phase2.services.session_manager import (
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 load_dotenv(REPO_ROOT / ".env")
 
+DEFAULT_PROFILE_VALUE = "prefer_not_to_say"
 VOICE_GENDER_CHOICES: tuple[str, str] = ("male", "female")
 VOICE_GENDER_TO_NAME: dict[str, str] = {
     "male": "Puck",
@@ -55,17 +56,48 @@ def _user_meta_file_path(user_key: str) -> Path:
     return user_dir(user_key) / "user.json"
 
 
-def _write_user_meta(key: str) -> None:
+def _normalize_profile_field(val: Optional[str]) -> str:
+    cleaned = (val or "").strip()
+    return cleaned or DEFAULT_PROFILE_VALUE
+
+
+def _write_user_meta(key: str, profile: Optional[dict] = None) -> None:
     target_dir = user_dir(key)
     target_dir.mkdir(parents=True, exist_ok=True)
     meta_path = _user_meta_file_path(key)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    norm_profile = {
+        "age": _normalize_profile_field((profile or {}).get("age")),
+        "race": _normalize_profile_field((profile or {}).get("race")),
+        "education_level": _normalize_profile_field((profile or {}).get("education_level")),
+        "occupation": _normalize_profile_field((profile or {}).get("occupation")),
+    }
     if not meta_path.exists():
         meta = {
             "key": key,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": now_iso,
+            "updated_at": now_iso,
             "status": "active",
+            "profile": norm_profile,
         }
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        return
+
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict):
+            meta = {}
+    except (OSError, json.JSONDecodeError):
+        meta = {}
+    meta.setdefault("key", key)
+    meta.setdefault("created_at", now_iso)
+    meta.setdefault("status", "active")
+    if profile is not None:
+        meta["profile"] = norm_profile
+    else:
+        meta.setdefault("profile", norm_profile)
+    meta["updated_at"] = now_iso
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def get_user_status(user_key: str) -> str:
@@ -159,6 +191,54 @@ def get_key_language(user_key: str, default: str = "en") -> str:
     return default
 
 
+def get_key_consent(user_key: str) -> Optional[dict]:
+    key = normalize_user_key(user_key)
+    if not key:
+        return None
+    meta_path = _user_meta_file_path(key)
+    if not meta_path.exists():
+        return None
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if isinstance(meta, dict) and isinstance(meta.get("consent"), dict):
+            return meta["consent"]
+    except (OSError, json.JSONDecodeError):
+        pass
+    return None
+
+
+def record_key_consent(user_key: str, language: str, version: str = "v1.0") -> dict:
+    key = normalize_user_key(user_key)
+    lang = "zh" if str(language or "").strip().lower().startswith("zh") else "en"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    consent_obj = {
+        "accepted": True,
+        "version": version,
+        "language": lang,
+        "accepted_at": now_iso,
+    }
+    if not key:
+        return consent_obj
+
+    meta_path = _user_meta_file_path(key)
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta: dict = {}
+    if meta_path.exists():
+        try:
+            loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                meta = loaded
+        except (OSError, json.JSONDecodeError):
+            meta = {}
+    meta.setdefault("key", key)
+    meta.setdefault("created_at", now_iso)
+    meta.setdefault("status", "active")
+    meta["consent"] = consent_obj
+    meta["updated_at"] = now_iso
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return consent_obj
+
+
 def normalize_voice_gender(raw_voice: Optional[str], default: str = "male") -> str:
     val = (raw_voice or "").strip().lower()
     if val in ("male", "m", "man", "男"):
@@ -210,7 +290,10 @@ def set_key_voice_gender(user_key: str, raw_voice: Optional[str]) -> str:
     return gender
 
 
-def register_user_key(raw_key: Optional[str]) -> tuple[bool, str, str]:
+def register_user_key(
+    raw_key: Optional[str],
+    profile: Optional[dict] = None,
+) -> tuple[bool, str, str]:
     key = normalize_user_key(raw_key)
     if not key:
         return False, "", "Error: Please enter a valid user key."
@@ -219,7 +302,7 @@ def register_user_key(raw_key: Optional[str]) -> tuple[bool, str, str]:
     if is_user_key_registered(key):
         return False, key, f"Error: Key '{key}' already exists in user_db."
 
-    _write_user_meta(key)
+    _write_user_meta(key, profile=profile)
     return True, key, f"Added user key **`{key}`** to `user_db`."
 
 
@@ -340,13 +423,28 @@ def admin_view_profile(target_key: Optional[str]) -> str:
 
     meta_path = _user_meta_file_path(key)
     created_at = "-"
+    meta: dict = {}
     if meta_path.exists():
         try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            if isinstance(meta, dict) and meta.get("created_at"):
-                created_at = str(meta["created_at"])
+            loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                meta = loaded
+                if meta.get("created_at"):
+                    created_at = str(meta["created_at"])
         except (OSError, json.JSONDecodeError):
-            pass
+            meta = {}
+
+    profile = meta.get("profile") if isinstance(meta, dict) and isinstance(meta.get("profile"), dict) else {}
+    age_val = profile.get("age") or "prefer_not_to_say"
+    race_val = profile.get("race") or "prefer_not_to_say"
+    edu_val = profile.get("education_level") or "prefer_not_to_say"
+    occ_val = profile.get("occupation") or "prefer_not_to_say"
+    consent = meta.get("consent") if isinstance(meta, dict) and isinstance(meta.get("consent"), dict) else {}
+    consent_line = (
+        f"`{consent.get('version', 'v1.0')}` ({consent.get('language', '-')}, `{consent.get('accepted_at', '-')}`)"
+        if consent.get("accepted")
+        else "`not accepted`"
+    )
 
     latest_preds = _load_latest_predicted_ocean(key)
     mirror_line = _format_ocean_inline(latest_preds.get("mirrornet"))
@@ -356,11 +454,13 @@ def admin_view_profile(target_key: Optional[str]) -> str:
         f"### Profile — `{key}`",
         f"- **User Status:** `{u_status}`",
         f"- **Created At:** `{created_at}`",
+        f"- **Demographics:** age=`{age_val}`, race=`{race_val}`, edu=`{edu_val}`, occupation=`{occ_val}`",
         f"- **Language:** `{lang}`",
-        f"- **Voice:** `{voice_gender}` (`{voice_gender_to_live_name(voice_gender)}`)",
+        f"- **Consent:** {consent_line}",
         f"- **BFI-44 Status:** `{q_status}`",
-        f"- **Conversation Turns:** `{turns_count}`",
         f"- **OCEAN (0–1):** " + ", ".join(f"`{trait[0].upper()}={ocean[trait]}`" for trait in OCEAN_COLS),
+        f"- **Voice:** `{voice_gender}` (`{voice_gender_to_live_name(voice_gender)}`)",
+        f"- **Conversation Turns:** `{turns_count}`",
         f"- **Latest Pred OCEAN (MirrorNet):** {mirror_line}",
         f"- **Latest Pred OCEAN (Acoustic LGBM):** {lgbm_line}",
     ]

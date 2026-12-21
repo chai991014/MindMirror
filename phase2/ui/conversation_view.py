@@ -85,7 +85,7 @@ def build_voice_panel():
             interactive=True,
         )
         with gr.Row():
-            voice_back_btn = gr.Button(t["back"], variant="secondary")
+            voice_back_btn = gr.Button(t["back"], variant="secondary", visible=False)
             voice_continue_btn = gr.Button(t["continue"], variant="primary")
 
     return {

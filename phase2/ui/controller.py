@@ -7,10 +7,13 @@ from phase2.services.admin_manager import (
     admin_load_key_details,
     admin_refresh_updates,
     get_admin_key,
+    get_key_consent,
     get_key_voice_gender,
     get_user_status,
     is_admin_key,
     is_user_key_registered,
+    record_key_consent,
+    register_user_key,
     set_key_voice_gender,
 )
 from phase2.services.questionnaire_store import (
@@ -26,6 +29,11 @@ from phase2.services.session_manager import (
     normalize_user_key,
     prune_expired_leases,
 )
+from phase2.ui.consent_view import (
+    CONSENT_VERSION,
+    consent_items_for_lang,
+    open_consent_updates,
+)
 from phase2.ui.conversation_view import (
     enter_conversation_updates,
     voice_panel_texts,
@@ -34,6 +42,45 @@ from phase2.ui.questionnaire_view import (
     build_questionnaire_status,
     open_questionnaire_updates,
 )
+from phase2.ui.register_view import open_register_updates
+
+
+def open_registration_from_start(raw_key: Optional[str] = None):
+    return open_register_updates(raw_key)
+
+
+def submit_user_registration(
+    raw_key: Optional[str],
+    age_val: Optional[str],
+    race_val: Optional[str],
+    edu_val: Optional[str],
+    occ_val: Optional[str],
+):
+    profile = {
+        "age": age_val,
+        "race": race_val,
+        "education_level": edu_val,
+        "occupation": occ_val,
+    }
+    ok, key, msg = register_user_key(raw_key, profile=profile)
+    if not ok:
+        return (
+            gr.update(visible=True),             # register_panel
+            gr.update(visible=False),            # lang_panel
+            gr.update(visible=False),            # init_panel
+            gr.update(value=msg, visible=True),  # reg_status_box
+            gr.skip(),                           # user_key_box
+            gr.skip(),                           # init_error_box
+        )
+
+    return (
+        gr.update(visible=False),                # register_panel
+        gr.update(visible=True),                 # lang_panel
+        gr.update(visible=False),                # init_panel
+        gr.update(value="", visible=False),      # reg_status_box
+        key,                                     # user_key_box
+        gr.update(value="", visible=False),
+    )
 
 
 def continue_with_key(raw_user_key: str):
@@ -49,6 +96,7 @@ def continue_with_key(raw_user_key: str):
             gr.skip(),
             gr.skip(),
             gr.update(visible=True),
+            gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -71,15 +119,16 @@ def continue_with_key(raw_user_key: str):
         return (
             gr.skip(),
             gr.update(value=get_admin_key(), interactive=False),
-            gr.update(visible=False),  # init_panel
-            gr.update(visible=False),  # lang_panel
-            gr.update(visible=False),  # questionnaire_panel
-            gr.update(visible=False),  # voice_panel
-            gr.update(visible=True),   # admin_panel
-            gr.update(visible=False),  # main_ui
-            gr.update(visible=False),  # expired_panel
-            gr.skip(),                 # q_header_md
-            gr.skip(),                 # q_status_md
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.skip(),
             gr.update(value="", visible=False),
             *no_conv_skip,
             *no_q_skip,
@@ -103,6 +152,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
@@ -119,6 +169,7 @@ def continue_with_key(raw_user_key: str):
             gr.skip(),
             gr.skip(),
             gr.update(visible=True),
+            gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -150,6 +201,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
@@ -166,15 +218,16 @@ def continue_with_key(raw_user_key: str):
         return (
             gr.skip(),
             gr.skip(),
-            gr.update(visible=False),  # init_panel
-            gr.update(visible=True),   # lang_panel
-            gr.update(visible=False),  # questionnaire_panel
-            gr.update(visible=False),  # voice_panel
-            gr.update(visible=False),  # admin_panel
-            gr.update(visible=False),  # main_ui
-            gr.update(visible=False),  # expired_panel
-            gr.skip(),                 # q_header_md
-            gr.skip(),                 # q_status_md
+            gr.update(visible=False),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.skip(),
             gr.update(value="", visible=False),
             *no_conv_skip,
             *no_q_skip,
@@ -191,6 +244,7 @@ def continue_with_key(raw_user_key: str):
             v_upd[1],
             v_upd[2],
             v_upd[3],
+            gr.update(visible=False),
             v_upd[4],
             v_upd[5],
             v_upd[6],
@@ -219,8 +273,9 @@ def continue_with_key(raw_user_key: str):
         q_ui[1],
         q_ui[2],
         q_ui[3],
+        gr.update(visible=False),
         q_ui[4],
-        gr.update(visible=False),  # voice_panel
+        gr.update(visible=False),
         q_ui[5],
         q_ui[6],
         q_ui[7],
@@ -234,11 +289,11 @@ def continue_with_key(raw_user_key: str):
     )
 
 
-def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
+def select_language_for_consent(choice: Optional[str], raw_user_key: str):
     raw_choice = str(choice or "").strip().lower()
     selected_lang = "zh" if ("zh" in raw_choice or "中文" in raw_choice) else "en"
     selected_key = normalize_user_key(raw_user_key)
-    no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
+    no_chk_skip = tuple(gr.skip() for _ in range(5))
 
     if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         err_msg = "Error: Please enter a registered participant key code before selecting a language."
@@ -251,22 +306,100 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(value=err_msg, visible=True),
+            gr.skip(),
+            *no_chk_skip,
+            gr.skip(),
+        )
+
+    existing_state = load_questionnaire_state(selected_key)
+    ratings = pad_ratings(existing_state.get("answers") if existing_state else [])
+    completed = bool(existing_state and existing_state.get("completed"))
+    save_questionnaire_state(selected_key, selected_lang, ratings, completed=completed)
+
+    c_upd = open_consent_updates(selected_lang, existing_consent=get_key_consent(selected_key))
+    return (
+        selected_lang,
+        selected_key,
+        c_upd[0],
+        c_upd[1],
+        c_upd[2],
+        c_upd[3],
+        c_upd[4],
+        c_upd[5],
+        c_upd[6],
+        c_upd[7],
+        gr.update(value="", visible=False),
+        c_upd[8],
+        *c_upd[9:14],
+        c_upd[14],
+    )
+
+
+def accept_consent_and_open_questionnaire(
+    raw_user_key: str,
+    lang_val: str,
+    *checked_flags,
+):
+    selected_key = normalize_user_key(raw_user_key)
+    no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
+
+    if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
+        err_msg = "Error: Missing or unregistered participant key."
+        return (
+            gr.skip(),
+            gr.skip(),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
             gr.skip(),
             gr.skip(),
             gr.update(value=err_msg, visible=True),
             *no_q_skip,
         )
 
+    flags = list(checked_flags[:5])
+    if len(flags) < 5 or not all(bool(x) for x in flags):
+        msg = (
+            "请先勾选全部 5 项知情同意声明后再继续。"
+            if str(lang_val or "").startswith("zh")
+            else "Please tick all 5 consent checkboxes before continuing."
+        )
+        return (
+            gr.skip(),
+            gr.skip(),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.skip(),
+            gr.skip(),
+            gr.update(value=msg, visible=True),
+            *no_q_skip,
+        )
+
+    record_key_consent(selected_key, lang_val, version=CONSENT_VERSION)
+
     existing_state = load_questionnaire_state(selected_key)
     ratings = pad_ratings(existing_state.get("answers") if existing_state else [])
-    save_questionnaire_state(selected_key, selected_lang, ratings, completed=False)
-
-    q_ui = open_questionnaire_updates(selected_key, selected_lang, ratings)
+    q_ui = open_questionnaire_updates(selected_key, lang_val, ratings)
     return (
         q_ui[0],
         q_ui[1],
         q_ui[2],
         q_ui[3],
+        gr.update(visible=False),
         q_ui[4],
         q_ui[5],
         q_ui[6],
@@ -274,6 +407,7 @@ def select_language_for_questionnaire(choice: Optional[str], raw_user_key: str):
         q_ui[8],
         q_ui[9],
         q_ui[10],
+        gr.update(value="", visible=False),
         *q_ui[11:],
     )
 
@@ -316,6 +450,7 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
+            gr.update(visible=False),
             err_msg,
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
@@ -330,6 +465,7 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
         return (
             gr.skip(),
             gr.skip(),
+            gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=True),
@@ -350,6 +486,7 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
         v_upd[1],
         v_upd[2],
         v_upd[3],
+        gr.update(visible=False),
         v_upd[4],
         v_upd[5],
         v_upd[6],

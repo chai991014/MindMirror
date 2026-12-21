@@ -71,7 +71,7 @@ def open_questionnaire_updates(
         for i in range(NUM_QUESTIONS)
     ]
 
-    header_update = gr.update(value=_build_q_header_md(norm_lang))
+    header_update = gr.update(value=_build_q_header_md(norm_lang), visible=True)
 
     return (
         gr.update(value=norm_lang, interactive=False),
@@ -101,9 +101,7 @@ def save_questionnaire_progress(raw_user_key: str, lang_val: str, *answers):
 
 def build_questionnaire_panel():
     with gr.Column(visible=False) as questionnaire_panel:
-        q_header_md = gr.Markdown(_build_q_header_md("en"))
-
-        q_status_md = gr.Markdown("")
+        q_header_md = gr.Markdown(_build_q_header_md("en"), visible=True)
 
         q_boxes: list[gr.Radio] = []
         for idx in range(NUM_QUESTIONS):
@@ -115,6 +113,8 @@ def build_questionnaire_panel():
             )
             q_boxes.append(radio)
 
+        q_status_md = gr.Markdown("", visible=True)
+
         submit_q_btn = gr.Button(
             "Complete & Continue to Conversation",
             variant="primary",
@@ -123,7 +123,7 @@ def build_questionnaire_panel():
     return {
         "questionnaire_panel": questionnaire_panel,
         "q_header_md": q_header_md,
-        "q_status_md": q_status_md,
         "q_boxes": q_boxes,
+        "q_status_md": q_status_md,
         "submit_q_btn": submit_q_btn,
     }

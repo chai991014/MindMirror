@@ -1,6 +1,6 @@
 ## Participant Information & Informed Consent Form
 
-**Project Title:** MindMirror — Multimodal Personality Recognition via Acoustic and Linguistic Analysis  
+**Project Title:**  MindMirror: REAL-TIME ACOUSTIC AND LINGUISTIC USER PERSONALITY PROFILING IN LIVE CONVERSATIONAL AI  
 **Researcher:** Chai Jun Yi  
 **Contact:** 22108336@siswa.um.edu.my  
 **Institution:** Universiti Malaya
@@ -11,7 +11,7 @@ You are invited to participate in a research study evaluating **MindMirror**, a 
 
 ### 2. What You Will Be Asked to Do
 
-Participation takes approximately **15–20 minutes** in a single session (in English or Mandarin Chinese):
+Participation takes approximately **15–20 minutes** in a single session (in English or Chinese):
 
 1. **Access via Participant Key:** You will log in using an auto-generated anonymous participant key (which you can save to resume later; no real name, IC/passport number, or account registration is required).  
 2. **Optional Demographic Information:** Optionally provide your age group, race/ethnicity, highest education level, and broad occupation category. Every demographic field includes a *"Prefer not to say"* option.  
@@ -51,14 +51,4 @@ Real-time voice dialogue is powered by the **Google Gemini Live API**. During th
 
 ### 7. Consent Declaration
 
-By ticking the boxes below, I confirm that:
-
-- [ ] I have read and understood the information above and had the opportunity to ask questions.  
-- [ ] I voluntarily agree to participate in the MindMirror study, including the BFI-44 questionnaire and recorded voice conversation.  
-- [ ] I understand that providing demographic information (age group, race/ethnicity, education level, occupation) is completely optional and will only be reported in aggregate.  
-- [ ] I understand that my live voice audio will be processed by the Google Gemini Live API during the session and stored locally in .wav format under my anonymous participant key for research evaluation.  
-- [ ] I understand that I may withdraw and request deletion of my data at any time prior to final anonymization/aggregation.
-
-By ticking the boxes above and clicking **"I Agree & Continue"**, your acceptance timestamp, form version (v1.0), and anonymous participant key will be recorded locally.
-
-&nbsp;
+By ticking the boxes below and clicking **"I Agree & Continue"**, your acceptance timestamp, form version (v1.0), and anonymous participant key will be recorded locally.
