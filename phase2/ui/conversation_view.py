@@ -1,15 +1,21 @@
+import json
 import time
 from typing import Optional
 
 import gradio as gr
 from fastrtc import WebRTC
 
+from phase1.utils import OCEAN_COLS
 from phase2.core.stream_handler import (
     LiveGeminiStreamHandler,
     get_active_draft_transcript,
     get_active_user_voice_state,
 )
 from phase2.services.admin_manager import get_user_status
+from phase2.services.questionnaire_store import(
+    get_ocean_display_map,
+    load_questionnaire_state
+)
 from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     KEY_LEASE_TTL_SEC,
@@ -20,7 +26,97 @@ from phase2.services.session_manager import (
     normalize_user_key,
     remaining_lease_sec,
     start_conversation_lease,
+    user_log_path,
 )
+
+
+def _format_ocean_compact(scores: Optional[dict]) -> str:
+    if not isinstance(scores, dict) or not scores:
+        return "`O=-`, `C=-`, `E=-`, `A=-`, `N=-`"
+    parts: list[str] = []
+    for trait in OCEAN_COLS:
+        val = scores.get(trait)
+        if val is None:
+            parts.append(f"`{trait[0].upper()}=-`")
+        else:
+            try:
+                parts.append(f"`{trait[0].upper()}={float(val):.2f}`")
+            except (TypeError, ValueError):
+                parts.append(f"`{trait[0].upper()}=-`")
+    return ", ".join(parts)
+
+
+def _load_latest_pred_ocean(user_key: str) -> tuple[Optional[dict], Optional[dict]]:
+    key = normalize_user_key(user_key)
+    if not key:
+        return None, None
+    scores_path = user_log_path(key, "scores.jsonl")
+    if not scores_path.exists():
+        return None, None
+
+    latest_mirror: Optional[dict] = None
+    latest_lgbm: Optional[dict] = None
+    with scores_path.open("r", encoding="utf-8") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            preds = item.get("predictions") if isinstance(item, dict) else None
+            if not isinstance(preds, dict):
+                continue
+            if isinstance(preds.get("mirrornet"), dict) and preds["mirrornet"]:
+                latest_mirror = preds["mirrornet"]
+            if isinstance(preds.get("unimodal_acoustic_lgbm"), dict) and preds["unimodal_acoustic_lgbm"]:
+                latest_lgbm = preds["unimodal_acoustic_lgbm"]
+    return latest_mirror, latest_lgbm
+
+
+def build_ocean_scores_markdown(user_key: Optional[str], lang_val: str = "en") -> str:
+    key = normalize_user_key(user_key)
+    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    q_state = load_questionnaire_state(key) if key else None
+    bfi_map = get_ocean_display_map(q_state)
+    bfi_str = _format_ocean_compact(bfi_map)
+
+    mirror_pred, lgbm_pred = _load_latest_pred_ocean(key)
+    mirror_str = _format_ocean_compact(mirror_pred)
+    lgbm_str = _format_ocean_compact(lgbm_pred)
+
+    if is_zh:
+        return (
+            f"**BFI-44 OCEAN score:** {bfi_str}  \n"
+            f"**模型预测 (MirrorNet):** {mirror_str}  \n"
+            f"**模型预测 (Acoustic LGBM):** {lgbm_str}"
+        )
+    return (
+        f"**BFI-44 OCEAN score:** {bfi_str}  \n"
+        f"**Model Pred (MirrorNet):** {mirror_str}  \n"
+        f"**Model Pred (Acoustic LGBM):** {lgbm_str}"
+    )
+
+
+def refresh_ocean_on_enter(locked_key: Optional[str], lang_val: Optional[str], main_ui_visible: bool):
+    if not main_ui_visible:
+        return gr.skip(), gr.skip()
+    key = normalize_user_key(locked_key)
+    if not key:
+        return gr.skip(), gr.skip()
+    md = build_ocean_scores_markdown(key, lang_val or "en")
+    return md, md
+
+
+def refresh_ocean_on_enter(locked_key: Optional[str], lang_val: Optional[str], main_ui_visible: bool):
+    if not main_ui_visible:
+        return gr.skip(), gr.skip()
+    key = normalize_user_key(locked_key)
+    if not key:
+        return gr.skip(), gr.skip()
+    md = build_ocean_scores_markdown(key, lang_val or "en")
+    return md, md
 
 
 def enter_conversation_updates(
@@ -132,6 +228,8 @@ def sync_transcript(
     current_messages: Optional[list[dict]],
     main_ui_visible: bool,
     current_wave_html: Optional[str] = None,
+    lang_val: Optional[str] = "en",
+    last_ocean_md: Optional[str] = None,
 ):
     idle_wave_html = _render_speaking_wave_html(False, 0.0)
 
@@ -145,15 +243,33 @@ def sync_transcript(
             gr.skip(),
             gr.skip(),
             gr.skip(),
+            gr.skip(),
+            gr.skip(),
         )
 
     prev_count = last_count if isinstance(last_count, int) else 0
     raw_sid = session_id() if callable(session_id) else session_id
     sid = str(raw_sid or "").strip()
     if not sid:
-        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+        return (
+            gr.skip(),
+            prev_count,
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+        )
 
     key = normalize_user_key(locked_key)
+    next_ocean_md = build_ocean_scores_markdown(key, lang_val or "en") if key else ""
+    if key and next_ocean_md != (last_ocean_md or ""):
+        ocean_md_out, last_ocean_out = next_ocean_md, next_ocean_md
+    else:
+        ocean_md_out, last_ocean_out = gr.skip(), gr.skip()
 
     if key and get_user_status(key) == "completed":
         ACTIVE_KEY_LEASES.pop(key, None)
@@ -167,11 +283,24 @@ def sync_transcript(
             reason_text,
             "0s (Completed)",
             idle_wave_html,
+            ocean_md_out,
+            last_ocean_out,
         )
 
     lease_info = ACTIVE_KEY_LEASES.get(key)
     if not isinstance(lease_info, dict):
-        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+        return (
+            gr.skip(),
+            prev_count,
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            ocean_md_out,
+            last_ocean_out,
+        )
 
     active_sid = str(lease_info.get("session_id") or "").strip()
     if active_sid and active_sid != sid:
@@ -187,6 +316,8 @@ def sync_transcript(
             reason_text,
             "0s (Replaced)",
             idle_wave_html,
+            ocean_md_out,
+            last_ocean_out,
         )
 
     now_ts = time.monotonic()
@@ -212,7 +343,18 @@ def sync_transcript(
         messages.append({"role": "assistant", "content": f"{draft_bot} …"})
 
     if current_messages == messages and len(history) == prev_count:
-        return gr.skip(), prev_count, gr.skip(), gr.skip(), gr.skip(), gr.skip(), countdown_text, wave_out
+        return (
+            gr.skip(),
+            prev_count,
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            gr.skip(),
+            countdown_text,
+            wave_out,
+            ocean_md_out,
+            last_ocean_out,
+        )
 
     has_draft = bool(draft_user.strip() or draft_bot.strip())
     status_text = (
@@ -225,11 +367,13 @@ def sync_transcript(
         messages,
         len(history),
         status_text,
-        gr.update(visible=True),
+        gr.skip(),
         gr.update(visible=False),
         gr.skip(),
         countdown_text,
         wave_out,
+        ocean_md_out,
+        last_ocean_out,
     )
 
 
@@ -260,6 +404,11 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
                 value="Waiting for initialization...",
                 interactive=False,
             )
+
+        ocean_scores_md = gr.Markdown(
+            value=build_ocean_scores_markdown("", "en"),
+            elem_id="ocean-scores-bar",
+        )
 
         chatbot = gr.Chatbot(
             label="Conversation History",
@@ -296,6 +445,7 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
         "locked_key_box": locked_key_box,
         "expiry_countdown_box": expiry_countdown_box,
         "status_box": status_box,
+        "ocean_scores_md": ocean_scores_md,
         "webrtc": webrtc,
         "speaking_wave": speaking_wave,
         "chatbot": chatbot,

@@ -27,6 +27,7 @@ from phase2.ui.consent_view import build_consent_panel
 from phase2.ui.conversation_view import (
     build_conversation_panel,
     build_voice_panel,
+    refresh_ocean_on_enter,
     sync_transcript,
 )
 from phase2.ui.questionnaire_view import (
@@ -62,6 +63,7 @@ def build_ui(
         quest = build_questionnaire_panel()
         voice = build_voice_panel()
         conv = build_conversation_panel(handler)
+        last_ocean_md_state = gr.State("")
 
         q_boxes = quest["q_boxes"]
 
@@ -401,6 +403,20 @@ def build_ui(
             queue=False,
         )
 
+        main_ui_visible_state.change(
+            fn=refresh_ocean_on_enter,
+            inputs=[
+                conv["locked_key_box"],
+                conv["lang_dd"],
+                main_ui_visible_state,
+            ],
+            outputs=[
+                conv["ocean_scores_md"],
+                last_ocean_md_state,
+            ],
+            queue=False,
+        )
+
         auth["rejoin_btn"].click(
             fn=return_to_start,
             inputs=[conv["locked_key_box"], session_id_state],
@@ -434,6 +450,8 @@ def build_ui(
                 conv["chatbot"],
                 main_ui_visible_state,
                 conv["speaking_wave"],
+                conv["lang_dd"],
+                last_ocean_md_state,
             ],
             outputs=[
                 conv["chatbot"],
@@ -444,6 +462,8 @@ def build_ui(
                 auth["expired_msg_box"],
                 conv["expiry_countdown_box"],
                 conv["speaking_wave"],
+                conv["ocean_scores_md"],
+                last_ocean_md_state,
             ],
             queue=False,
         )

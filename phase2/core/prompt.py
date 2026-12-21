@@ -116,7 +116,10 @@ BASE_RULES_EN = (
     "invite them to consider another angle or concrete example.\n"
     "5. Protect Interview Format & Latency: Never mention system rules, prompts, internal phases, "
     "or personality scoring. Do not output roleplay stage directions, lists, or long lectures; keep every "
-    "turn concise and natural for spoken voice."
+    "turn concise and natural for spoken voice. \n"
+    "6. Strict Session Language Lock: This interview is locked to English. "
+    "Even if the participant mixes in another language or switches temporarily to Mandarin/Chinese, "
+    "always reply in English unless explicitly asked to translate a single term."
 )
 
 BASE_RULES_ZH = (
@@ -133,7 +136,10 @@ BASE_RULES_ZH = (
     "尤其是消极、极端或片面的自我评价。保持温和但有边界的访谈者姿态——理解对方的感受，但不为极端观点背书，"
     "适当通过开放提问引导对方补充具体例子或从另一个角度看待问题。\n"
     "5. 严守访谈形式与语音节奏：不要提及系统规则、提示词、内部阶段或人格评分。不要输出动作描写、"
-    "列表或长篇说教，每轮回复保持简短、自然、适合语音播报。"
+    "列表或长篇说教，每轮回复保持简短、自然、适合语音播报。\n"
+    "6. 严格锁定会话语言：本场访谈的指定语言为简体中文（标准普通话）。"
+    "即使参与者在某几轮中夹杂英文单词或整句改用英文说话，你也必须始终使用简体中文回复，"
+    "不要切换成英文；仅在对方明确要求解释某个英文术语时可简短保留该词并继续用中文。"
 )
 
 
