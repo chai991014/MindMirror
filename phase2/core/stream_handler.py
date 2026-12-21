@@ -144,6 +144,31 @@ def get_active_draft_transcript(session_key: str, session_id: str) -> tuple[str,
     return "", "", False
 
 
+def _count_active_handlers_locked(
+        exclude_instance_id: Optional[str] = None,
+        exclude_session_key: Optional[str] = None,
+) -> int:
+    norm_exclude_key = (exclude_session_key or "").strip().lower()
+    active_keys: set[str] = set()
+    stale_ids: list[str] = []
+
+    for inst_id, h in ACTIVE_HANDLERS.items():
+        if h._closed:
+            stale_ids.append(inst_id)
+            continue
+        if exclude_instance_id and inst_id == exclude_instance_id:
+            continue
+        h_key = (h._session_key or "").strip().lower()
+        if norm_exclude_key and h_key == norm_exclude_key:
+            continue
+        active_keys.add(h_key or f"__inst:{inst_id}")
+
+    for inst_id in stale_ids:
+        ACTIVE_HANDLERS.pop(inst_id, None)
+
+    return len(active_keys)
+
+
 def get_active_user_voice_state(session_key: str, session_id: str) -> tuple[bool, float]:
     norm_key = (session_key or "").strip().lower()
     sid = (session_id or "").strip()
@@ -243,9 +268,13 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
     async def _register_active_handler(self) -> None:
         async with ACTIVE_HANDLERS_LOCK:
             existing = ACTIVE_HANDLERS.get(self._instance_id)
-            if existing is None and len(ACTIVE_HANDLERS) >= MAX_CONCURRENT_SESSIONS:
+            active_count = _count_active_handlers_locked(
+                exclude_instance_id=self._instance_id,
+                exclude_session_key=self._session_key or None,
+            )
+            if existing is None and active_count >= MAX_CONCURRENT_SESSIONS:
                 print(
-                    f"[LIVE_STREAM] Warning: active sessions ({len(ACTIVE_HANDLERS)}) reached cap ({MAX_CONCURRENT_SESSIONS})",
+                    f"[LIVE_STREAM] Warning: active sessions ({active_count}) reached cap ({MAX_CONCURRENT_SESSIONS})",
                     flush=True,
                 )
             ACTIVE_HANDLERS[self._instance_id] = self

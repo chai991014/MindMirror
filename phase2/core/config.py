@@ -19,7 +19,7 @@ STUCK_FRAME_RMS_REPEAT_LIMIT: int = 8
 SEND_CHUNK_BYTES: int = 3200
 
 # Stream concurrency, session lease, and silence-nudge defaults
-MAX_CONCURRENT_SESSIONS: int = 5
+MAX_CONCURRENT_SESSIONS: int = 10
 KEY_LEASE_TTL_SEC: float = 300.0
 MAX_SILENCE_NUDGES: int = 3
 SILENCE_NUDGE_SEC: float = 10.0
