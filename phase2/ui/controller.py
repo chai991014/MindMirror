@@ -27,7 +27,6 @@ from phase2.services.questionnaire_store import (
 from phase2.services.session_manager import normalize_user_key
 from phase2.ui.consent_view import (
     CONSENT_VERSION,
-    consent_items_for_lang,
     open_consent_updates,
 )
 from phase2.ui.conversation_view import (
