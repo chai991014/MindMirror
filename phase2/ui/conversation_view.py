@@ -92,12 +92,14 @@ def build_ocean_scores_markdown(user_key: Optional[str], lang_val: str = "en") -
         return (
             f"**BFI-44 OCEAN score:** {bfi_str}  \n"
             f"**模型预测 (MirrorNet):** {mirror_str}  \n"
-            f"**模型预测 (Acoustic LGBM):** {lgbm_str}"
+            f"**模型预测 (Acoustic LGBM):** {lgbm_str}\n\n"
+            "<div style='text-align: center;'><strong> ⚠️ 提示：</strong>聊到会话提示弹窗出现为止。</div>"
         )
     return (
         f"**BFI-44 OCEAN score:** {bfi_str}  \n"
         f"**Model Pred (MirrorNet):** {mirror_str}  \n"
-        f"**Model Pred (Acoustic LGBM):** {lgbm_str}"
+        f"**Model Pred (Acoustic LGBM):** {lgbm_str}\n\n"
+        "<div style='text-align: center;'><strong> ⚠️ NOTE: </strong>chat until session notice pops out.</div>"
     )
 
 
@@ -162,10 +164,10 @@ def build_profile_summary_markdown(
         except (OSError, json.JSONDecodeError):
             profile = {}
 
-    age_val = format_profile_field_label("age", profile.get("age"), lang_val, bilingual=False)
-    race_val = format_profile_field_label("race", profile.get("race"), lang_val, bilingual=False)
-    edu_val = format_profile_field_label("education_level", profile.get("education_level"), lang_val, bilingual=False)
-    occ_val = format_profile_field_label("occupation", profile.get("occupation"), lang_val, bilingual=False)
+    age_val = format_profile_field_label("age", profile.get("age"))
+    race_val = format_profile_field_label("race", profile.get("race"))
+    edu_val = format_profile_field_label("education_level", profile.get("education_level"))
+    occ_val = format_profile_field_label("occupation", profile.get("occupation"))
     q_state = load_questionnaire_state(key)
     ocean = get_ocean_display_map(q_state)
     ocean_line = ", ".join(
@@ -358,7 +360,11 @@ def sync_transcript(
 
     if key and get_user_status(key) == "completed":
         ACTIVE_KEY_LEASES.pop(key, None)
-        reason_text = f"Session `{sid}` for key **`{key}`** has been completed."
+        reason_text = (
+            f"Session `{sid}` for key **`{key}`** has been completed. "
+            f"Return to the start screen and enter your key to view OCEAN predictions.\n\n"
+            f"密钥 **`{key}`** 的会话（`{sid}`）已完成；返回起始页后重新输入密钥可查看预测结果。"
+        )
         return (
             gr.skip(),
             prev_count,
@@ -390,7 +396,10 @@ def sync_transcript(
     active_sid = str(lease_info.get("session_id") or "").strip()
     if active_sid and active_sid != sid:
         reason_text = (
-            f"Session `{sid}` for key **`{key}`** was replaced by a newer session (`{active_sid}`)."
+            f"Session `{sid}` for key **`{key}`** was replaced by a newer session (`{active_sid}`). "
+            "Click **Return to Start Screen** below, then re-enter your key to resume chat.\n\n"
+            f"密钥 **`{key}`** 的会话（`{sid}`）已被新会话（`{active_sid}`）替换。 "
+            "请点击下方 **Return to Start Screen** 返回起始页, 再输入同一密钥继续测试。"
         )
         return (
             gr.skip(),
@@ -495,6 +504,15 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
             elem_id="ocean-scores-bar",
         )
 
+        # gr.Markdown("<div style='text-align: center;'><strong> ⚠️ NOTE / 提示</strong></div>")
+        #
+        # gr.Markdown(
+        #     "<div style='text-align: center;'>"
+        #     "chat until session notice pops out.\n\n"
+        #     "聊到会话提示弹窗出现为止。"
+        #     "</div>"
+        # )
+
         chatbot = gr.Chatbot(
             label="Conversation History",
             height=300,
@@ -504,7 +522,7 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
             elem_id="chat-history",
         )
 
-        gr.Markdown("<div style='text-align: center;'><strong>Input Mic Audio Wave</strong></div>")
+        gr.Markdown("<div style='text-align: center;'><strong>Mic Audio / 麦克风</strong></div>")
 
         speaking_wave = gr.HTML(
             value=_render_speaking_wave_html(False, 0.0),

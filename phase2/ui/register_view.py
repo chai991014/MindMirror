@@ -4,12 +4,12 @@ import gradio as gr
 
 AGE_CHOICES = [
     ("Under 18 / 18岁以下", "under_18"),
-    ("18–24 / 18–24岁", "18_24"),
-    ("25–34 / 25–34岁", "25_34"),
-    ("35–44 / 35–44岁", "35_44"),
-    ("45–54 / 45–54岁", "45_54"),
-    ("55–64 / 55–64岁", "55_64"),
-    ("65+ / 65岁及以上", "65_plus"),
+    ("18–24", "18_24"),
+    ("25–34", "25_34"),
+    ("35–44", "35_44"),
+    ("45–54", "45_54"),
+    ("55–64", "55_64"),
+    ("65+", "65_plus"),
     ("Prefer not to say / 不愿透露", "prefer_not_to_say"),
 ]
 
@@ -51,19 +51,9 @@ _EDU_LABEL_MAP = {v: k for k, v in EDUCATION_CHOICES}
 _OCC_LABEL_MAP = {v: k for k, v in OCCUPATION_CHOICES}
 
 
-def _split_bilingual_label(label: str, lang_val: str = "en") -> str:
-    if " / " not in label:
-        return label
-    en_part, zh_part = label.split(" / ", 1)
-    is_zh = str(lang_val or "").strip().lower().startswith("zh")
-    return zh_part.strip() if is_zh else en_part.strip()
-
-
 def format_profile_field_label(
     field: str,
     raw_value: Optional[str],
-    lang_val: str = "en",
-    bilingual: bool = True,
 ) -> str:
     val = (raw_value or "prefer_not_to_say").strip() or "prefer_not_to_say"
     maps = {
@@ -73,14 +63,15 @@ def format_profile_field_label(
         "occupation": _OCC_LABEL_MAP,
     }
     label = maps.get(field, {}).get(val, val)
-    return label if bilingual else _split_bilingual_label(label, lang_val)
+    return label
 
 
 def build_register_panel():
     with gr.Column(visible=False) as register_panel:
         gr.Markdown(
             "## Participant Registration / 参与者注册\n"
-            "Create a new key and fill in general demographic details (optional fields support *Prefer not to say / 不愿透露*)."
+            "Create a key and fill optional basic info. / 创建密钥并选填基础信息。\n\n"
+            "Save your key to resume later. / 请保存密钥以便续聊。"
         )
 
         reg_status_box = gr.Textbox(
@@ -106,7 +97,7 @@ def build_register_panel():
                 interactive=True,
             )
             reg_race_dd = gr.Dropdown(
-                label="Race / Ethnicity / 种族或族裔",
+                label="Race / 种族",
                 choices=RACE_CHOICES,
                 value="prefer_not_to_say",
                 interactive=True,

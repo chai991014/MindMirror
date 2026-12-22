@@ -22,11 +22,13 @@ def _build_q_header_md(lang: str) -> str:
     if is_zh:
         return (
             "## 对话前问卷（BFI-44）\n"
-            "请根据以下描述与你符合的程度，选择 **1** 到 **5** 的评分。"
+            "请根据以下描述与你符合的程度，选择 **1** 到 **5** 的评分。 "
+            "作答会自动保存；全部 44 题完成后再进入语音对话。"
         )
     return (
         "## Pre-Chat Self-Check (BFI-44)\n"
-        "Select a rating from **1** to **5** for each statement below based on how well it describes you in general."
+        "Select a rating from **1** to **5** for each statement below based on how well it describes you in general. "
+        "Answers auto-save; finish all 44 items to unlock the voice session."
     )
 
 

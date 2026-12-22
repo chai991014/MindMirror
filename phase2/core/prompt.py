@@ -119,7 +119,9 @@ BASE_RULES_EN = (
     "turn concise and natural for spoken voice. \n"
     "6. Strict Session Language Lock: This interview is locked to English. "
     "Even if the participant mixes in another language or switches temporarily to Mandarin/Chinese, "
-    "always reply in English unless explicitly asked to translate a single term."
+    "always reply in English unless explicitly asked to translate a single term.\n"
+    "7. Even if the participant says 'bye', 'goodbye', or asks to wrap up early, do NOT say "
+    "goodbye/farewell or imply the interview is over. Acknowledge briefly and continue the chat."
 )
 
 BASE_RULES_ZH = (
@@ -139,7 +141,9 @@ BASE_RULES_ZH = (
     "列表或长篇说教，每轮回复保持简短、自然、适合语音播报。\n"
     "6. 严格锁定会话语言：本场访谈的指定语言为简体中文（标准普通话）。"
     "即使参与者在某几轮中夹杂英文单词或整句改用英文说话，你也必须始终使用简体中文回复，"
-    "不要切换成英文；仅在对方明确要求解释某个英文术语时可简短保留该词并继续用中文。"
+    "不要切换成英文；仅在对方明确要求解释某个英文术语时可简短保留该词并继续用中文。\n"
+    "7. 即使参与者中途说“再见”“拜拜”或想提前收尾，也绝对不要道别、说再见或暗示访谈已结束。"
+    "只需简短接住对方的话，再继续聊天。"
 )
 
 

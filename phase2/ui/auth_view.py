@@ -9,8 +9,9 @@ from phase2.services.session_manager import clear_conversation_lease, normalize_
 def build_auth_panels():
     with gr.Column(visible=True) as init_panel:
         gr.Markdown(
-            "## Welcome to MindMirror\n"
-            "Enter your participant key code to continue."
+            "## Welcome to MindMirror / 欢迎使用 MindMirror\n"
+            "Enter your participant key to continue. New users: click **Register** (save your key to resume).\n\n"
+            "请输入参与者密钥继续。新用户请点 **注册**（请保存密钥以便后续使用）"
         )
 
         init_error_box = gr.Textbox(
@@ -42,8 +43,9 @@ def build_auth_panels():
 
     with gr.Column(visible=False) as lang_panel:
         gr.Markdown(
-            "## Select Spoken Language\n"
-            "Choose a language to begin the pre-conversation questionnaire."
+            "## Select Spoken Language / 选择对话语言\n"
+            "Flow / 流程: Consent / 知情同意 → BFI-44 问卷（44 items/题） → Profile / 主页 → voice chat / 语音对话 (~15–20 min).\n\n"
+            "Chat until the session notice pops out, then return to start and login to view read-only results. / 聊到会话提示弹窗出现为止，再返回起始页登录查看只读结果。"
         )
 
         lang_select_dd = gr.Dropdown(
@@ -66,9 +68,14 @@ def build_auth_panels():
             )
 
     with gr.Column(visible=False) as expired_panel:
-        gr.Markdown("## Session Expired")
+        gr.Markdown(
+            "## Session Notice / 会话状态提示\n"
+        )
         expired_msg_box = gr.Markdown(
-            "Your session expired due to inactivity or was taken over on another device."
+            "Your session expired due to inactivity or was taken over on another device. "
+            "Click **Return to Start Screen** below, then re-enter your key to resume chat.\n\n"
+            "会话因长时间无操作已过期，或已在其他设备上接管。 "
+            "请点击下方 **Return to Start Screen** 返回起始页，再输入同一密钥继续测试。"
         )
         rejoin_btn = gr.Button("Return to Start Screen", variant="primary")
 
