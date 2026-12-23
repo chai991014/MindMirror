@@ -56,14 +56,14 @@ def build_auth_panels():
         )
 
         with gr.Row(equal_height=True):
-            back_from_lang_btn = gr.Button(
-                "Back",
-                variant="secondary",
-                scale=1,
-            )
             start_lang_btn = gr.Button(
                 "Continue",
                 variant="primary",
+                scale=1,
+            )
+            back_from_lang_btn = gr.Button(
+                "Back",
+                variant="secondary",
                 scale=1,
             )
 

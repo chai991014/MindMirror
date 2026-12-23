@@ -67,12 +67,12 @@ def build_consent_panel():
         )
 
         with gr.Row(equal_height=True):
-            consent_back_btn = gr.Button("Back / 返回", variant="secondary", scale=1)
             consent_agree_btn = gr.Button(
                 "I Agree & Continue / 同意并继续",
                 variant="primary",
                 scale=1,
             )
+            consent_back_btn = gr.Button("Back / 返回", variant="secondary", scale=1)
 
     return {
         "consent_panel": consent_panel,

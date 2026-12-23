@@ -118,8 +118,8 @@ def build_register_panel():
             )
 
         with gr.Row(equal_height=True):
-            reg_back_btn = gr.Button("Back / 返回", variant="secondary", scale=1)
             reg_submit_btn = gr.Button("Register & Continue / 注册并继续", variant="primary", scale=1)
+            reg_back_btn = gr.Button("Back / 返回", variant="secondary", scale=1)
 
     return {
         "register_panel": register_panel,

@@ -396,7 +396,7 @@ def sync_transcript(
         reason_text = (
             f"Session `{sid}` for key **`{key}`** expired due to inactivity. "
             "Click **Return to Start Screen** below, then re-enter your key to resume chat.\n\n"
-            "密钥 **`{key}`** 的会话（`{sid}`）因长时间无操作已过期。 "
+            f"密钥 **`{key}`** 的会话（`{sid}`）因长时间无操作已过期。 "
             "请点击下方 **Return to Start Screen** 返回起始页，再输入同一密钥继续测试。"
         )
         return (
