@@ -21,9 +21,9 @@ from phase2.services.questionnaire_store import (
     questions_for_lang,
 )
 from phase2.services.session_manager import (
-    ACTIVE_KEY_LEASES,
     USERS_DB_DIR,
     clear_user_session_state,
+    get_active_lease_keys_snapshot,
     get_or_load_key_history,
     is_user_online,
     normalize_user_key,
@@ -121,7 +121,7 @@ def is_user_key_registered(raw_key: Optional[str]) -> bool:
     key = normalize_user_key(raw_key)
     if not key or is_admin_key(key):
         return False
-    if key in QUESTIONNAIRE_STATES or key in ACTIVE_KEY_LEASES:
+    if key in QUESTIONNAIRE_STATES or key in get_active_lease_keys_snapshot():
         return True
     return user_dir(key).is_dir()
 
@@ -134,7 +134,7 @@ def list_all_user_keys() -> list[str]:
         if norm and not is_admin_key(norm):
             keys.add(norm)
 
-    for k in ACTIVE_KEY_LEASES.keys():
+    for k in get_active_lease_keys_snapshot():
         norm = normalize_user_key(k)
         if norm and not is_admin_key(norm):
             keys.add(norm)

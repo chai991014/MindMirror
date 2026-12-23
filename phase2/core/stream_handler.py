@@ -80,10 +80,6 @@ ACTIVE_HANDLERS_LOCK = asyncio.Lock()
 _SCORING_EXECUTOR = ThreadPoolExecutor(max_workers=5, thread_name_prefix="mindmirror_score")
 
 
-def _dbg(tag: str, msg: str) -> None:
-    print(f"[DBG_{tag}] t={time.monotonic():.2f} {msg}", flush=True)
-
-
 def _run_turn_scoring_sync(
     audio_source: Optional[str | bytes],
     transcript: str,
@@ -197,18 +193,15 @@ def schedule_close_handlers_for_key(
     if not norm_key:
         return 0
 
-    targets: list[LiveGeminiStreamHandler] = []
-    for h in list(ACTIVE_HANDLERS.values()):
-        if h._closed or h._shutting_down:
-            continue
-        if (h._session_key or "").strip().lower() != norm_key:
-            continue
-        if keep_sid and (h._client_session_id or "").strip() == keep_sid:
-            continue
-        targets.append(h)
+    targets: list[LiveGeminiStreamHandler] = [
+        h for h in list(ACTIVE_HANDLERS.values())
+        if not h._closed
+        and not h._shutting_down
+        and (h._session_key or "").strip().lower() == norm_key
+        and not (keep_sid and (h._client_session_id or "").strip() == keep_sid)
+    ]
 
     for h in targets:
-        _dbg("PREEMPT", f"schedule_close key={norm_key} old_sid={h._client_session_id} keep_sid={keep_sid} reason={reason}")
         h.schedule_shutdown(reason=reason)
     return len(targets)
 
@@ -280,9 +273,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._last_scored_turn_id: Optional[str] = None
         self._scoring_tasks: set[asyncio.Task] = set()
 
-    def _tag(self) -> str:
-        return f"inst={self._instance_id} key={self._session_key or '-'} sid={self._client_session_id}"
-
     def schedule_shutdown(self, reason: str) -> None:
         if self._closed or self._shutting_down:
             return
@@ -293,7 +283,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             except RuntimeError:
                 return
         if self._shutdown_task is None or self._shutdown_task.done():
-            _dbg("SHUTDOWN", f"schedule reason={reason} {self._tag()}")
             if loop.is_running():
                 loop.call_soon_threadsafe(self._spawn_shutdown_on_loop, loop, reason)
 
@@ -304,13 +293,11 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._shutdown_task = loop.create_task(self.shutdown(reason=reason))
 
     def copy(self) -> "LiveGeminiStreamHandler":
-        child = LiveGeminiStreamHandler(
+        return LiveGeminiStreamHandler(
             engine=self._engine,
             expected_layout=self.expected_layout,
             output_sample_rate=self.output_sample_rate,
         )
-        _dbg("COPY", f"parent={self._instance_id} -> child={child._instance_id}")
-        return child
 
     def get_user_voice_state(self) -> tuple[bool, float]:
         if not self._capture.in_speech:
@@ -323,7 +310,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         return user_draft, bot_draft, bool(self._awaiting_initial_greeting)
 
     async def _register_active_handler(self) -> None:
-        _dbg("REG", f"wait_lock {self._tag()} locked={ACTIVE_HANDLERS_LOCK.locked()}")
         async with ACTIVE_HANDLERS_LOCK:
             existing = ACTIVE_HANDLERS.get(self._instance_id)
             active_count = _count_active_handlers_locked(
@@ -336,31 +322,20 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                     flush=True,
                 )
             ACTIVE_HANDLERS[self._instance_id] = self
-            _dbg("REG", f"done {self._tag()} total_handlers={len(ACTIVE_HANDLERS)} active_other={active_count}")
 
     async def _unregister_active_handler(self) -> None:
-        _dbg("UNREG", f"wait_lock {self._tag()} locked={ACTIVE_HANDLERS_LOCK.locked()}")
         async with ACTIVE_HANDLERS_LOCK:
-            existed = ACTIVE_HANDLERS.pop(self._instance_id, None) is not None
-            _dbg("UNREG", f"done {self._tag()} existed={existed} total_handlers={len(ACTIVE_HANDLERS)}")
+            ACTIVE_HANDLERS.pop(self._instance_id, None)
 
     async def _close_session_locked(self) -> None:
         current_task = asyncio.current_task()
-        _dbg("CLOSE_SESS", f"enter {self._tag()} has_cm={self._session_cm is not None} has_sess={self._session is not None}")
-        for name, task in (
-            ("goodbye_finalize", self._goodbye_finalize_task),
-            ("nudge", self._nudge_task),
-            ("recv", self._recv_task),
-        ):
+        for task in (self._goodbye_finalize_task, self._nudge_task, self._recv_task):
             if task is not None and task is not current_task and not task.done():
-                _dbg("CLOSE_SESS", f"cancel_task {name} {self._tag()}")
                 task.cancel()
-                t0 = time.monotonic()
                 try:
                     await asyncio.wait_for(asyncio.gather(task, return_exceptions=True), timeout=2.0)
                 except asyncio.TimeoutError:
-                    _dbg("CLOSE_SESS", f"gather_timeout {name} {self._tag()}")
-                _dbg("CLOSE_SESS", f"gathered_task {name} {self._tag()} elapsed={time.monotonic()-t0:.2f}s")
+                    pass
         self._goodbye_finalize_task = None
         self._awaiting_goodbye_audio = False
         self._goodbye_turn_completed = False
@@ -370,16 +345,13 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._recv_task = None
 
         if self._session_cm is not None:
-            t0 = time.monotonic()
-            _dbg("CLOSE_SESS", f"aexit_begin {self._tag()}")
             try:
                 await asyncio.wait_for(
                     self._session_cm.__aexit__(None, None, None),
                     timeout=3.0,
                 )
-                _dbg("CLOSE_SESS", f"aexit_ok {self._tag()} elapsed={time.monotonic()-t0:.2f}s")
             except Exception as exc:
-                _dbg("CLOSE_SESS", f"aexit_err {self._tag()} elapsed={time.monotonic()-t0:.2f}s err={exc!r}")
+                print(f"[LIVE_STREAM] session close error: {exc!r}", flush=True)
             self._session_cm = None
         self._session = None
 
@@ -476,12 +448,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
     async def _ensure_session(self, allow_reopen_without_lease: bool = False) -> None:
         if self._closed or self._shutting_down:
-            _dbg("ENSURE", f"skip_closed {self._tag()}")
             return
-        t_lock = time.monotonic()
-        _dbg("ENSURE", f"wait_conn_lock {self._tag()} locked={self._conn_lock.locked()}")
         async with self._conn_lock:
-            _dbg("ENSURE", f"got_conn_lock {self._tag()} wait={time.monotonic()-t_lock:.2f}s")
             if (
                 self._closed
                 or self._shutting_down
@@ -491,17 +459,15 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                     and not self._recv_task.done()
                 )
             ):
-                _dbg("ENSURE", f"already_ready_or_closed {self._tag()}")
                 return
 
             await self._close_session_locked()
 
             if not self.latest_args:
-                _dbg("ENSURE", f"wait_for_args {self._tag()}")
                 try:
                     await asyncio.wait_for(self.wait_for_args(), timeout=3.0)
                 except asyncio.TimeoutError:
-                    _dbg("ENSURE", f"wait_for_args_timeout {self._tag()}")
+                    pass
 
             args = list(self.latest_args or [])
 
@@ -527,12 +493,9 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             elif len(args) == 1:
                 self._language = str(args[0] or "en")
 
-            _dbg("ENSURE", f"parsed_args {self._tag()} lang={self._language} voice={self._voice_gender} argc={len(args)}")
-
             if self._has_opened_once and not allow_reopen_without_lease and self._session_key:
                 lease_info = ACTIVE_KEY_LEASES.get(self._session_key)
                 if not isinstance(lease_info, dict) or lease_info.get("session_id") != self._client_session_id:
-                    _dbg("ENSURE", f"block_reopen_no_lease {self._tag()} lease={lease_info}")
                     self.schedule_shutdown("reopen_without_lease")
                     return
 
@@ -584,11 +547,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 system_instruction=instruction,
                 voice_name=voice_name,
             )
-            t_conn = time.monotonic()
-            _dbg("ENSURE", f"aenter_begin {self._tag()} voice={voice_name}")
             self._session = await self._session_cm.__aenter__()
             self._has_opened_once = True
-            _dbg("ENSURE", f"aenter_ok {self._tag()} elapsed={time.monotonic()-t_conn:.2f}s")
             self._recv_task = asyncio.create_task(self._receive_loop())
             self._nudge_task = asyncio.create_task(self._silence_nudge_loop())
             print(
@@ -629,7 +589,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                     current_stage=self._stage,
                     pending_transition_stage=pending_next_stage,
                 )
-                _dbg("ENSURE", f"send_greeting_begin {self._tag()}")
                 await self._session.send_client_content(
                     turns=types.Content(
                         role="user",
@@ -637,17 +596,14 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                     ),
                     turn_complete=True,
                 )
-                _dbg("ENSURE", f"send_greeting_ok {self._tag()}")
 
     async def start_up(self) -> None:
         self._loop = asyncio.get_running_loop()
-        _dbg("STARTUP", f"enter {self._tag()}")
         try:
             await asyncio.wait_for(self.wait_for_args(), timeout=5.0)
         except asyncio.TimeoutError:
-            _dbg("STARTUP", f"wait_for_args_timeout {self._tag()}")
+            pass
         await self._ensure_session(allow_reopen_without_lease=True)
-        _dbg("STARTUP", f"exit {self._tag()}")
 
     async def _score_turn_background(
         self,
@@ -707,13 +663,11 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 self._scoring_tasks.discard(task)
 
     async def _receive_loop(self) -> None:
-        _dbg("RECV", f"start {self._tag()}")
         try:
             while not self._closed and self._session is not None:
                 try:
                     async for response in self._session.receive():
                         if self._closed:
-                            _dbg("RECV", f"exit_closed {self._tag()}")
                             return
                         server_content = getattr(response, "server_content", None)
                         if not server_content:
@@ -1007,34 +961,27 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 except StopAsyncIteration:
                     await asyncio.sleep(0.05)
         except asyncio.CancelledError:
-            print(f"[LIVE_STREAM] receive loop cancelled {self._tag()}", flush=True)
-            print(f"[LIVE_STREAM] recv_exc leases={list(ACTIVE_KEY_LEASES.keys())} {self._tag()}", flush=True)
+            print(f"[LIVE_STREAM] receive loop cancelled key={self._session_key} sid={self._client_session_id}", flush=True)
             self._session = None
         except ConnectionClosed as exc:
-            print(f"[LIVE_STREAM] receive loop closed: {exc} {self._tag()}", flush=True)
-            print(f"[LIVE_STREAM] recv_exc leases={list(ACTIVE_KEY_LEASES.keys())} {self._tag()}", flush=True)
+            print(f"[LIVE_STREAM] receive loop closed: {exc} key={self._session_key} sid={self._client_session_id}", flush=True)
             self._session = None
         except Exception as exc:
-            print(f"[LIVE_STREAM] receive loop error: {exc!r} {self._tag()}", flush=True)
-            print(f"[LIVE_STREAM] recv_exc leases={list(ACTIVE_KEY_LEASES.keys())} {self._tag()}", flush=True)
+            print(f"[LIVE_STREAM] receive loop error: {exc!r} key={self._session_key} sid={self._client_session_id}", flush=True)
             self._session = None
 
     async def _silence_nudge_loop(self) -> None:
-        _dbg("NUDGE", f"start {self._tag()}")
         mismatch_ticks = 0
         try:
             while not self._closed and not self._shutting_down and self._session is not None:
                 await asyncio.sleep(1.0)
                 if self._closed or self._shutting_down or self._session_finished or self._session is None:
-                    _dbg("NUDGE", f"stop_state {self._tag()} closed={self._closed} fin={self._session_finished} sess={self._session is not None}")
                     return
                 now_ts = time.monotonic()
                 lease_info = ACTIVE_KEY_LEASES.get(self._session_key)
                 if not isinstance(lease_info, dict) or lease_info.get("session_id") != self._client_session_id:
                     mismatch_ticks += 1
-                    _dbg("NUDGE", f"lease_mismatch ticks={mismatch_ticks} {self._tag()} lease={lease_info}")
                     if mismatch_ticks >= 2:
-                        _dbg("NUDGE", f"skip_shutdown_on_mismatch {self._tag()}")
                         return
                     continue
                 mismatch_ticks = 0
@@ -1056,11 +1003,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                             flush=True,
                         )
                         clear_conversation_lease(self._session_key, self._client_session_id)
-                        _dbg(
-                            "RECYCLE",
-                            f"no_shutdown_done {self._tag()} recv_done={self._recv_task.done() if self._recv_task else None} "
-                            f"sess_none={self._session is None} out_q={self._out_queue.qsize()} leases={list(ACTIVE_KEY_LEASES.keys())}",
-                        )
                         return
                     continue
 
@@ -1097,7 +1039,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         self._session = None
                         return
         except asyncio.CancelledError:
-            _dbg("NUDGE", f"cancelled {self._tag()}")
             return
 
     async def receive(self, frame: tuple[int, np.ndarray]) -> None:
@@ -1106,14 +1047,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._user_rms_level = 0.0
             return
         if self._session is None or self._recv_task is None or self._recv_task.done():
-            if self._rx_frame_count % 25 == 0:
-                _dbg(
-                    "RX_STATE",
-                    f"{self._tag()} closed={self._closed} shutting={self._shutting_down} "
-                    f"sess_none={self._session is None} lease={ACTIVE_KEY_LEASES.get(self._session_key)}",
-                )
-
-            _dbg("RX", f"re_ensure {self._tag()} sess={self._session is not None} recv_done={self._recv_task.done() if self._recv_task else None}")
             await self._ensure_session(allow_reopen_without_lease=False)
         if self._closed or self._shutting_down or self._session is None:
             return
@@ -1122,8 +1055,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         if isinstance(lease_info, dict):
             active_sid = str(lease_info.get("session_id") or "").strip()
             if active_sid and active_sid != self._client_session_id:
-                if self._rx_frame_count % 50 == 0:
-                    _dbg("RX", f"sid_mismatch_drop {self._tag()} active_sid={active_sid}")
                 self._user_speaking = False
                 self._user_rms_level = 0.0
                 return
@@ -1235,7 +1166,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         except asyncio.TimeoutError:
             return None
         if item is None:
-            _dbg("EMIT", f"sentinel_none_before_return {self._tag()} closed={self._closed}")
             return (24000, np.zeros((1, 480), dtype=np.float32))
         _sr, arr = item
         dur = float(arr.shape[-1]) / float(_sr or 24000)
@@ -1256,7 +1186,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             return
 
         self._shutting_down = True
-        _dbg("SHUTDOWN", f"enter reason={reason} {self._tag()} conn_locked={self._conn_lock.locked()}")
         self._closed = True
         self._user_speaking = False
         self._user_rms_level = 0.0
@@ -1279,7 +1208,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 async with self._conn_lock:
                     await self._close_session_locked()
         except Exception as exc:
-            _dbg("SHUTDOWN", f"close_lock_err reason={reason} {self._tag()} err={exc!r}")
+            print(f"[LIVE_STREAM] shutdown close error ({reason}): {exc!r}", flush=True)
             self._session_cm = None
             self._session = None
 
@@ -1288,4 +1217,3 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             self._out_queue.put_nowait(None)
         except asyncio.QueueFull:
             pass
-        _dbg("SHUTDOWN", f"exit reason={reason} {self._tag()}")

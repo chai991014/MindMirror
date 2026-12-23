@@ -2,6 +2,7 @@ from typing import Optional
 
 import gradio as gr
 
+from phase2.core.config import MAX_CONCURRENT_SESSIONS
 from phase2.services.admin_manager import (
     admin_load_key_details,
     admin_refresh_updates,
@@ -24,7 +25,12 @@ from phase2.services.questionnaire_store import (
     save_questionnaire_state,
     unanswered_indices,
 )
-from phase2.services.session_manager import normalize_user_key
+from phase2.services.session_manager import (
+    count_active_online_users,
+    is_user_online,
+    normalize_user_key,
+    prune_expired_leases,
+)
 from phase2.ui.consent_view import (
     CONSENT_VERSION,
     open_consent_updates,
@@ -510,7 +516,40 @@ def confirm_voice_and_enter_chat(voice_choice: Optional[str], raw_user_key: str,
             gr.skip(),
             False,
             gr.skip(),
+            gr.skip(),
         )
+
+    user_status = (get_user_status(selected_key) or "").strip().lower()
+    q_state = load_questionnaire_state(selected_key)
+    q_done = bool(q_state and q_state.get("completed"))
+    if user_status == "active" and q_done and not is_user_online(selected_key):
+        prune_expired_leases()
+        active_cnt = count_active_online_users(exclude_key=selected_key)
+        if active_cnt >= MAX_CONCURRENT_SESSIONS:
+            err_msg = (
+                "当前在线聊天人数已达上限，请稍后再试。\n\n"
+                "Active user limit reached. Please try again later."
+            )
+            return (
+                gr.skip(),
+                gr.skip(),
+                gr.update(visible=False),  # init_panel
+                gr.update(visible=False),  # lang_panel
+                gr.update(visible=False),  # questionnaire_panel
+                gr.update(visible=False),  # profile_panel
+                gr.update(visible=False),  # admin_panel
+                gr.update(visible=False),  # main_ui
+                gr.update(visible=True),   # expired_panel
+                gr.skip(),
+                gr.skip(),
+                gr.skip(),
+                f"Max concurrent hit ({active_cnt}/{MAX_CONCURRENT_SESSIONS})",
+                gr.update(value="", visible=False),
+                gr.skip(),
+                False,
+                gr.skip(),
+                gr.update(value=err_msg),
+            )
 
     saved_voice = set_key_voice_gender(selected_key, voice_choice)
     conv = enter_conversation_updates(selected_key, lang_val, saved_voice)
@@ -532,4 +571,5 @@ def confirm_voice_and_enter_chat(voice_choice: Optional[str], raw_user_key: str,
         conv[14],
         True,
         conv[15],
+        gr.skip(),
     )

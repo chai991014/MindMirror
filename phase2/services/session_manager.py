@@ -27,6 +27,7 @@ USERS_DB_DIR = USER_DB_ROOT / "users"
 ACTIVE_KEY_LEASES: dict[str, dict] = {}
 BOT_PLAYING_UNTIL: dict[str, float] = {}
 BOT_PLAYING_KEYS: set[str] = set()
+_LEASE_LOCK = threading.Lock()
 
 _LOG_LOCKS_GUARD = threading.Lock()
 _LOG_LOCKS: dict[str, threading.Lock] = {}
@@ -61,14 +62,29 @@ def _get_user_log_lock(user_key: Optional[str]) -> threading.Lock:
         return lock
 
 
-def prune_expired_leases(now: Optional[float] = None) -> None:
-    ts = now if now is not None else time.monotonic()
+def _prune_expired_leases_locked(now: float) -> list[str]:
     expired = [
         k for k, info in ACTIVE_KEY_LEASES.items()
-        if (ts - float(info.get("last_seen", 0.0))) > KEY_LEASE_TTL_SEC
+        if (now - float(info.get("last_seen", 0.0))) > KEY_LEASE_TTL_SEC
     ]
     for k in expired:
         ACTIVE_KEY_LEASES.pop(k, None)
+        BOT_PLAYING_KEYS.discard(k)
+        BOT_PLAYING_UNTIL.pop(k, None)
+    return expired
+
+
+def prune_expired_leases(now: Optional[float] = None) -> list[str]:
+    ts = now if now is not None else time.monotonic()
+    with _LEASE_LOCK:
+        return _prune_expired_leases_locked(ts)
+
+
+def get_active_lease_keys_snapshot(now: Optional[float] = None) -> list[str]:
+    ts = now if now is not None else time.monotonic()
+    with _LEASE_LOCK:
+        _prune_expired_leases_locked(ts)
+        return list(ACTIVE_KEY_LEASES.keys())
 
 
 def is_user_online(user_key: str, now: Optional[float] = None) -> bool:
@@ -76,8 +92,48 @@ def is_user_online(user_key: str, now: Optional[float] = None) -> bool:
     if not key:
         return False
     ts = now if now is not None else time.monotonic()
-    prune_expired_leases(ts)
-    return key in ACTIVE_KEY_LEASES
+    with _LEASE_LOCK:
+        _prune_expired_leases_locked(ts)
+        return key in ACTIVE_KEY_LEASES
+
+
+def _is_eligible_active_online_key(user_key: str, now: Optional[float] = None) -> bool:
+    key = normalize_user_key(user_key)
+    if not key or not is_user_online(key, now=now):
+        return False
+
+    meta_path = user_dir(key) / "user.json"
+    if meta_path.exists():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(meta, dict) and str(meta.get("status") or "").strip().lower() != "active":
+                return False
+        except (OSError, json.JSONDecodeError):
+            return False
+
+    q_path = user_dir(key) / "questionnaire.json"
+    if not q_path.exists():
+        return False
+    try:
+        q_data = json.loads(q_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return bool(isinstance(q_data, dict) and q_data.get("completed") is True)
+
+
+def count_active_online_users(
+    exclude_key: Optional[str] = None,
+    now: Optional[float] = None,
+) -> int:
+    ts = now if now is not None else time.monotonic()
+    excluded = normalize_user_key(exclude_key)
+    with _LEASE_LOCK:
+        _prune_expired_leases_locked(ts)
+        keys = list(ACTIVE_KEY_LEASES.keys())
+    return sum(
+        1 for k in keys
+        if k != excluded and _is_eligible_active_online_key(k, now=ts)
+    )
 
 
 def start_conversation_lease(user_key: str, session_id: str, now: Optional[float] = None) -> None:
@@ -86,22 +142,32 @@ def start_conversation_lease(user_key: str, session_id: str, now: Optional[float
     if not key or not sid:
         return
     ts = now if now is not None else time.monotonic()
-    prune_expired_leases(ts)
-    prev = ACTIVE_KEY_LEASES.get(key)
-    if isinstance(prev, dict) and prev.get("session_id") not in (None, sid):
-        set_bot_playing_state(key, False)
-    ACTIVE_KEY_LEASES[key] = {"session_id": sid, "last_seen": ts}
+    with _LEASE_LOCK:
+        _prune_expired_leases_locked(ts)
+        prev = ACTIVE_KEY_LEASES.get(key)
+        if isinstance(prev, dict) and prev.get("session_id") not in (None, sid):
+            BOT_PLAYING_KEYS.discard(key)
+            BOT_PLAYING_UNTIL.pop(key, None)
+        ACTIVE_KEY_LEASES[key] = {"session_id": sid, "last_seen": ts}
 
 
-def clear_conversation_lease(user_key: Optional[str], session_id: Optional[str] = None) -> None:
+def clear_conversation_lease(
+    user_key: Optional[str],
+    session_id: Optional[str] = None,
+    force: bool = False,
+) -> None:
     key = normalize_user_key(user_key)
     if not key:
         return
     clean_sid = (session_id or "").strip()
-    current = ACTIVE_KEY_LEASES.get(key)
-    if isinstance(current, dict) and (not clean_sid or current.get("session_id") == clean_sid):
-        ACTIVE_KEY_LEASES.pop(key, None)
-        print(f"[LEASE_CLEARED] key={key} sid={clean_sid}", flush=True)
+    with _LEASE_LOCK:
+        current = ACTIVE_KEY_LEASES.get(key)
+        if isinstance(current, dict) and (
+            force or (not clean_sid or current.get("session_id") == clean_sid)
+        ):
+            removed_sid = current.get("session_id")
+            ACTIVE_KEY_LEASES.pop(key, None)
+            print(f"[LEASE_CLEARED] key={key} sid={clean_sid or removed_sid} force={force}", flush=True)
     set_bot_playing_state(key, False)
 
 
@@ -111,11 +177,12 @@ def touch_key_lease(user_key: Optional[str], session_id: Optional[str] = None) -
         return
     now = time.monotonic()
     prune_expired_leases(now)
-    current = ACTIVE_KEY_LEASES.get(key)
-    if current is not None:
-        if session_id and current.get("session_id") not in (None, session_id):
-            return
-        current["last_seen"] = now
+    with _LEASE_LOCK:
+        current = ACTIVE_KEY_LEASES.get(key)
+        if current is not None:
+            if session_id and current.get("session_id") not in (None, session_id):
+                return
+            current["last_seen"] = now
 
 
 def is_lease_valid(user_key: Optional[str], session_id: Optional[str]) -> bool:
@@ -123,9 +190,11 @@ def is_lease_valid(user_key: Optional[str], session_id: Optional[str]) -> bool:
     sid = (session_id or "").strip()
     if not key or not sid:
         return False
-    prune_expired_leases()
-    current = ACTIVE_KEY_LEASES.get(key)
-    return current is not None and current.get("session_id") == sid
+    now = time.monotonic()
+    with _LEASE_LOCK:
+        _prune_expired_leases_locked(now)
+        current = ACTIVE_KEY_LEASES.get(key)
+        return current is not None and current.get("session_id") == sid
 
 
 def remaining_lease_sec(user_key: Optional[str], session_id: Optional[str]) -> int:
@@ -133,14 +202,16 @@ def remaining_lease_sec(user_key: Optional[str], session_id: Optional[str]) -> i
     sid = (session_id or "").strip()
     if not key or not sid:
         return 0
-    current = ACTIVE_KEY_LEASES.get(key)
-    if not current or current.get("session_id") != sid:
-        return 0
     now = time.monotonic()
-    playing = is_bot_audio_playing(key, now)
-    if playing:
-        current["last_seen"] = now
-    last_seen = float(current.get("last_seen", now))
+    prune_expired_leases(now)
+    with _LEASE_LOCK:
+        current = ACTIVE_KEY_LEASES.get(key)
+        if not current or current.get("session_id") != sid:
+            return 0
+        playing = is_bot_audio_playing(key, now)
+        if playing:
+            current["last_seen"] = now
+        last_seen = float(current.get("last_seen", now))
     elapsed = now - last_seen
     raw_rem = KEY_LEASE_TTL_SEC - elapsed
     return max(0, int(raw_rem))
@@ -457,22 +528,6 @@ def derive_stage_state_from_turns(user_key: str) -> dict:
     stage_turns = max(0, int(last_user_turn.get("stage_turns") or 0))
     stage_audio_sec = max(0.0, float(last_user_turn.get("stage_audio_sec") or 0.0))
 
-    # last_sid = str(last_user_turn.get("session_id") or "")
-    # prev_user_turns = [r for r in records if r.get("turn_type") == "user_turn"]
-    # if len(prev_user_turns) >= 2:
-    #     prev_u = prev_user_turns[-2]
-    #     if (
-    #             str(prev_u.get("session_id") or "") == last_sid
-    #             and prev_u.get("stage") == stage
-    #             and not prev_u.get("stage_complete")
-    #     ):
-    #         if raw_turns < int(prev_u.get("raw_turns") or 0) or stage_audio_sec < float(
-    #                 prev_u.get("stage_audio_sec") or 0.0):
-    #             print(
-    #                 f"[SESSION_MGR] warning: counter regression detected for key={key} sid={last_sid} stage={stage}",
-    #                 flush=True,
-    #             )
-    #
     return {
         "stage": stage,
         "raw_turns": raw_turns,
@@ -537,8 +592,7 @@ def clear_user_session_state(user_key: str, delete_turns_file: bool = True) -> N
     if not key:
         return
 
-    ACTIVE_KEY_LEASES.pop(key, None)
-    set_bot_playing_state(key, False)
+    clear_conversation_lease(key, force=True)
 
     if delete_turns_file:
         for fname in ("turns.jsonl", "scores.jsonl"):
