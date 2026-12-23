@@ -1,3 +1,4 @@
+import asyncio
 import json
 import time
 from typing import Optional
@@ -19,11 +20,13 @@ from phase2.services.questionnaire_store import(
 from phase2.services.session_manager import (
     ACTIVE_KEY_LEASES,
     KEY_LEASE_TTL_SEC,
+    clear_conversation_lease,
     format_messages,
     get_or_load_key_history,
     is_bot_audio_playing,
     new_session_id,
     normalize_user_key,
+    prune_expired_leases,
     remaining_lease_sec,
     start_conversation_lease,
     user_dir,
@@ -351,6 +354,7 @@ def sync_transcript(
             gr.skip(),
         )
 
+    _sync_t0 = time.monotonic()
     key = normalize_user_key(locked_key)
     next_ocean_md = build_ocean_scores_markdown(key, lang_val or "en") if key else ""
     if key and next_ocean_md != (last_ocean_md or ""):
@@ -378,28 +382,46 @@ def sync_transcript(
             last_ocean_out,
         )
 
+    now_ts = time.monotonic()
+    prune_expired_leases(now_ts)
     lease_info = ACTIVE_KEY_LEASES.get(key)
     if not isinstance(lease_info, dict):
+        print(
+            f"[DBG_SYNC] expired_return key={key} sid={sid} dt={time.monotonic() - _sync_t0:.3f}s "
+            f"leases={list(ACTIVE_KEY_LEASES.keys())}",
+            flush=True,
+        )
+
+        clear_conversation_lease(key, sid)
+        reason_text = (
+            f"Session `{sid}` for key **`{key}`** expired due to inactivity. "
+            "Click **Return to Start Screen** below, then re-enter your key to resume chat.\n\n"
+            "密钥 **`{key}`** 的会话（`{sid}`）因长时间无操作已过期。 "
+            "请点击下方 **Return to Start Screen** 返回起始页，再输入同一密钥继续测试。"
+        )
         return (
             gr.skip(),
             prev_count,
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
+            f"Session {sid} for key '{key}' has expired.",
+            gr.update(visible=False),
+            gr.update(visible=True),
+            reason_text,
+            "0s (Expired)",
+            idle_wave_html,
             ocean_md_out,
             last_ocean_out,
         )
 
     active_sid = str(lease_info.get("session_id") or "").strip()
     if active_sid and active_sid != sid:
+        _sync_dt = time.monotonic() - _sync_t0
+        if _sync_dt > 0.2:
+            print(f"[DBG_SYNC_SLOW] key={key} sid={sid} dt={_sync_dt:.3f}s", flush=True)
         reason_text = (
             f"Session `{sid}` for key **`{key}`** was replaced by a newer session (`{active_sid}`). "
             "Click **Return to Start Screen** below, then re-enter your key to resume chat.\n\n"
             f"密钥 **`{key}`** 的会话（`{sid}`）已被新会话（`{active_sid}`）替换。 "
-            "请点击下方 **Return to Start Screen** 返回起始页, 再输入同一密钥继续测试。"
+            "请点击下方 **Return to Start Screen** 返回起始页，再输入同一密钥继续测试。"
         )
         return (
             gr.skip(),
@@ -414,7 +436,6 @@ def sync_transcript(
             last_ocean_out,
         )
 
-    now_ts = time.monotonic()
     playing_now = is_bot_audio_playing(key, now_ts)
     rem = remaining_lease_sec(key, sid)
     countdown_text = f"{rem}s (Playing)" if playing_now else f"{rem}s"
@@ -503,15 +524,6 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
             value=build_ocean_scores_markdown("", "en"),
             elem_id="ocean-scores-bar",
         )
-
-        # gr.Markdown("<div style='text-align: center;'><strong> ⚠️ NOTE / 提示</strong></div>")
-        #
-        # gr.Markdown(
-        #     "<div style='text-align: center;'>"
-        #     "chat until session notice pops out.\n\n"
-        #     "聊到会话提示弹窗出现为止。"
-        #     "</div>"
-        # )
 
         chatbot = gr.Chatbot(
             label="Conversation History",

@@ -20,7 +20,8 @@ SEND_CHUNK_BYTES: int = 3200
 
 # Stream concurrency, session lease, and silence-nudge defaults
 MAX_CONCURRENT_SESSIONS: int = 10
-KEY_LEASE_TTL_SEC: float = 300.0
+WEBRTC_STREAM_CONCURRENCY_LIMIT: int = 20
+KEY_LEASE_TTL_SEC: float = 30.0
 MAX_SILENCE_NUDGES: int = 3
 SILENCE_NUDGE_SEC: float = 10.0
 

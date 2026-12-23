@@ -1,9 +1,12 @@
 from typing import Optional
+import asyncio
+import time
 
 import gradio as gr
 
+from phase2.core.config import WEBRTC_STREAM_CONCURRENCY_LIMIT
 from phase2.core.dialogue_engine import LiveAudioEngine
-from phase2.core.stream_handler import LiveGeminiStreamHandler, MAX_CONCURRENT_SESSIONS
+from phase2.core.stream_handler import LiveGeminiStreamHandler, ACTIVE_HANDLERS
 from phase2.services.admin_manager import (
     admin_add_user_key,
     admin_delete_user,
@@ -11,7 +14,7 @@ from phase2.services.admin_manager import (
     admin_refresh_console,
     admin_reset_key,
 )
-from phase2.services.session_manager import new_session_id
+from phase2.services.session_manager import new_session_id, ACTIVE_KEY_LEASES
 from phase2.ui.admin_view import build_admin_panel
 from phase2.ui.auth_view import back_to_key_entry, build_auth_panels, return_to_start
 from phase2.ui.controller import (
@@ -90,7 +93,7 @@ def build_ui(
                 admin["admin_q_md"],
                 admin["admin_hist_md"],
             ],
-            queue=False,
+            queue=True,
         )
 
         admin["admin_refresh_btn"].click(
@@ -104,7 +107,7 @@ def build_ui(
                 admin["admin_q_md"],
                 admin["admin_hist_md"],
             ],
-            queue=False,
+            queue=True,
         )
 
         admin["admin_reset_key_btn"].click(
@@ -480,7 +483,7 @@ def build_ui(
                 voice_state,
             ],
             outputs=[conv["webrtc"]],
-            concurrency_limit=MAX_CONCURRENT_SESSIONS,
+            concurrency_limit=WEBRTC_STREAM_CONCURRENCY_LIMIT,
             send_input_on="change",
         )
 
