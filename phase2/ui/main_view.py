@@ -444,7 +444,7 @@ def build_ui(
             queue=False,
         )
 
-        timer = gr.Timer(0.5)
+        timer = gr.Timer(1.0)
         timer.tick(
             fn=sync_transcript,
             inputs=[
