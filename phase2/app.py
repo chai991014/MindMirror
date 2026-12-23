@@ -21,7 +21,9 @@ except Exception:
     pass
 
 BASE_DIR = Path(__file__).resolve().parent
-CSS_PATH = BASE_DIR / "assets" / "app.css"
+ASSETS_DIR = BASE_DIR / "assets"
+FAVICON_PATH = ASSETS_DIR / "favicon.png"
+CSS_PATH = ASSETS_DIR / "app.css"
 
 
 def warmup_scoring_models() -> None:
@@ -41,7 +43,12 @@ def main() -> None:
     demo = build_ui(custom_css=custom_css, engine=engine)
     host = os.getenv("GRADIO_SERVER_NAME", "0.0.0.0")
     port = int(os.getenv("GRADIO_SERVER_PORT", "7860"))
-    demo.launch(server_name=host, server_port=port)
+    demo.launch(
+        server_name=host,
+        server_port=port,
+        favicon_path=str(FAVICON_PATH) if FAVICON_PATH.exists() else None,
+        allowed_paths=[str(ASSETS_DIR)],
+    )
 
 
 if __name__ == "__main__":

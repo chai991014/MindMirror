@@ -9,7 +9,7 @@ from phase2.services.session_manager import clear_conversation_lease, normalize_
 def build_auth_panels():
     with gr.Column(visible=True) as init_panel:
         gr.Markdown(
-            "## Welcome to MindMirror / 欢迎使用 MindMirror\n"
+            "### Welcome to MindMirror / 欢迎使用心灵之镜\n"
             "Enter your participant key to continue. New users: click **Register** (save your key to resume).\n\n"
             "请输入参与者密钥继续。新用户请点 **注册**（请保存密钥以便后续使用）"
         )

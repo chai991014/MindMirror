@@ -1,3 +1,5 @@
+import base64
+from pathlib import Path
 from typing import Optional
 
 import gradio as gr
@@ -37,18 +39,57 @@ from phase2.ui.questionnaire_view import (
 )
 from phase2.ui.register_view import build_register_panel
 
+ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets"
+FAVICON_PATH = ASSETS_DIR / "favicon.png"
+
+
+def _favicon_data_uri() -> str:
+    if not FAVICON_PATH.exists():
+        return ""
+    mime = "image/x-icon" if FAVICON_PATH.suffix.lower() == ".ico" else "image/png"
+    b64 = base64.b64encode(FAVICON_PATH.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
+FAVICON_JS = r"""
+() => {
+  const href = document.querySelector('#mm-header-icon-img')?.getAttribute('src');
+  if (!href) return;
+  let link = document.querySelector('link[rel="icon"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'icon';
+    document.head.appendChild(link);
+  }
+  link.href = href;
+}
+"""
+
 
 def build_ui(
     custom_css: str = "",
     engine: Optional[LiveAudioEngine] = None,
 ) -> gr.Blocks:
     handler = LiveGeminiStreamHandler(engine=engine)
-    blocks_kwargs = {"title": "MindMirror"}
+    blocks_kwargs = {
+        "title": "MindMirror 心灵之镜",
+        "theme":gr.themes.Glass(),
+    }
     if custom_css:
         blocks_kwargs["css"] = custom_css
 
+    icon_uri = _favicon_data_uri()
+    icon_html = (
+        f'<img id="mm-header-icon-img" src="{icon_uri}" alt="MindMirror icon" class="mm-title-icon" />'
+        if icon_uri
+        else '<span class="mm-title-emoji">🪞</span>'
+    )
+
     with gr.Blocks(**blocks_kwargs) as demo:
-        gr.Markdown("# MindMirror")
+        gr.HTML(
+            f'<div class="mm-title-row">{icon_html}<h1 class="mm-title-text">MindMirror 心灵之镜</h1></div>'
+        )
+        demo.load(fn=None, inputs=None, outputs=None, js=FAVICON_JS)
         gr.Markdown("---")
 
         rendered_count_state = gr.State(0)

@@ -96,20 +96,23 @@
     align-items: center;
     gap: 8px;
     border-radius: 10px;
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    border: 1px solid rgba(56, 189, 248, 0.28);
     background: rgba(15, 23, 42, 0.35);
     box-sizing: border-box;
-    transition: opacity 0.15s ease, border-color 0.15s ease;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    transition: opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .mm-wave-wrap.is-idle {
-    opacity: 0.75;
+    opacity: 0.78;
     --mm-amp: 0.15;
 }
 
 .mm-wave-wrap.is-speaking {
     opacity: 1;
-    border-color: rgba(251, 146, 60, 0.65);
+    border-color: rgba(56, 189, 248, 0.75);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.16);
 }
 
 .mm-wave-wrap.level-1 { --mm-amp: 0.35; }
@@ -133,7 +136,7 @@
     width: 4px;
     height: 36px;
     border-radius: 999px;
-    background: #fb923c;
+    background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 55%, #0284c7 100%);
     transform: scaleY(0.25);
     transform-origin: center;
     transition: transform 0.12s ease;
@@ -143,17 +146,10 @@
     animation: mm-wave-pulse 0.65s ease-in-out infinite;
 }
 
-.mm-wave-wrap .bar-1 { animation-delay: 0.00s; }
-.mm-wave-wrap .bar-2 { animation-delay: 0.10s; }
-.mm-wave-wrap .bar-3 { animation-delay: 0.20s; }
-.mm-wave-wrap .bar-4 { animation-delay: 0.30s; }
-.mm-wave-wrap .bar-5 { animation-delay: 0.18s; }
-.mm-wave-wrap .bar-6 { animation-delay: 0.08s; }
-.mm-wave-wrap .bar-7 { animation-delay: 0.02s; }
-
 .mm-wave-label {
     font-size: 13px;
     line-height: 1.2;
+    color: #bae6fd;
     text-align: center;
     user-select: none;
 }
@@ -165,4 +161,39 @@
     50% {
         transform: scaleY(calc(0.35 + 0.65 * var(--mm-amp)));
     }
+}
+
+button.stop,
+.gr-button-stop,
+button[data-variant="stop"] {
+    background: rgba(220, 38, 38, 0.85) !important;
+    border-color: rgba(248, 113, 113, 0.9) !important;
+    color: #ffffff !important;
+}
+
+.mm-title-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    margin: 4px 0 8px 0 !important;
+}
+
+.mm-title-row img.mm-title-icon,
+#mm-header-icon-img {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+    object-fit: contain !important;
+    border-radius: 6px !important;
+    display: inline-block !important;
+    flex: 0 0 40px !important;
+}
+
+.mm-title-text {
+    margin: 0 !important;
+    font-size: 1.65rem !important;
+    line-height: 1.2 !important;
 }
