@@ -20,7 +20,6 @@ try:
 except Exception:
     pass
 
-BASE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = BASE_DIR / "assets"
 FAVICON_PATH = ASSETS_DIR / "favicon.png"
 CSS_PATH = ASSETS_DIR / "app.css"

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import numpy as np
 from pathlib import Path
 import shutil
 import threading
@@ -33,6 +34,9 @@ _LEASE_LOCK = threading.Lock()
 
 _LOG_LOCKS_GUARD = threading.Lock()
 _LOG_LOCKS: dict[str, threading.Lock] = {}
+
+_C_SCORING_LOCK = threading.Lock()
+_C_SCORING_STATE: dict[str, dict] = {}
 
 
 def new_session_id() -> str:
@@ -319,6 +323,106 @@ def save_turn_features_npz(
     return f"features/{turn_id}.npz"
 
 
+def clear_cumulative_scoring_state(user_key: Optional[str]) -> None:
+    key = normalize_user_key(user_key)
+    if not key:
+        return
+    with _C_SCORING_LOCK:
+        _C_SCORING_STATE.pop(key, None)
+
+
+def _load_prior_c_state_sync(user_key: str) -> dict:
+    norm_key = normalize_user_key(user_key)
+    turns_path = user_log_path(norm_key, "turns.jsonl")
+    features_dir = user_log_path(norm_key, "features")
+
+    weight_sum = 0.0
+    weighted_ua: Optional[np.ndarray] = None
+    weighted_ul: Optional[np.ndarray] = None
+    seen_turns: set[str] = set()
+
+    if turns_path.exists():
+        with turns_path.open("r", encoding="utf-8") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if row.get("turn_type") != "user_turn":
+                    continue
+                tid = str(row.get("turn_id") or "").strip()
+                if not tid or tid in seen_turns:
+                    continue
+                npz_path = features_dir / f"{tid}.npz"
+                if not npz_path.exists():
+                    continue
+                try:
+                    with np.load(npz_path) as data:
+                        ua = np.asarray(data["u_a"], dtype=np.float32).reshape(-1)
+                        ul = np.asarray(data["u_l"], dtype=np.float32).reshape(-1)
+                except Exception:
+                    continue
+                dur = float(row.get("audio_duration_sec") or 0.0)
+                w = max(dur, MIN_VALID_TURN_SEC) if dur > 0 else MIN_VALID_TURN_SEC
+                weighted_ua = ua * w if weighted_ua is None else weighted_ua + ua * w
+                weighted_ul = ul * w if weighted_ul is None else weighted_ul + ul * w
+                weight_sum += w
+                seen_turns.add(tid)
+
+    return {
+        "weight_sum": weight_sum,
+        "weighted_ua": weighted_ua,
+        "weighted_ul": weighted_ul,
+        "seen_turns": seen_turns,
+    }
+
+
+def get_or_update_c_features(
+    session_key: str,
+    turn_id: str,
+    u_a: np.ndarray,
+    u_l: np.ndarray,
+    duration_sec: float,
+) -> tuple[np.ndarray, np.ndarray, int, float]:
+    norm_key = normalize_user_key(session_key)
+    ua_arr = np.nan_to_num(
+        np.asarray(u_a, dtype=np.float32).reshape(-1),
+        nan=0.0,
+        posinf=0.0,
+        neginf=0.0,
+    )
+    ul_arr = np.nan_to_num(
+        np.asarray(u_l, dtype=np.float32).reshape(-1),
+        nan=0.0,
+        posinf=0.0,
+        neginf=0.0,
+    )
+    dur = float(duration_sec or 0.0)
+    w = max(dur, MIN_VALID_TURN_SEC) if dur > 0 else MIN_VALID_TURN_SEC
+
+    with _C_SCORING_LOCK:
+        state = _C_SCORING_STATE.get(norm_key)
+        if state is None:
+            state = _load_prior_c_state_sync(norm_key)
+            _C_SCORING_STATE[norm_key] = state
+
+        if turn_id not in state["seen_turns"]:
+            state["weighted_ua"] = ua_arr * w if state["weighted_ua"] is None else state["weighted_ua"] + ua_arr * w
+            state["weighted_ul"] = ul_arr * w if state["weighted_ul"] is None else state["weighted_ul"] + ul_arr * w
+            state["weight_sum"] += w
+            state["seen_turns"].add(turn_id)
+
+        denom = max(float(state["weight_sum"]), 1e-6)
+        c_ua = state["weighted_ua"] / denom
+        c_ul = state["weighted_ul"] / denom
+        c_turns = len(state["seen_turns"])
+        c_weight_sec = round(float(state["weight_sum"]), 3)
+        return c_ua, c_ul, c_turns, c_weight_sec
+
+
 def append_turn_log(
     session_key: str,
     session_id: str,
@@ -401,6 +505,7 @@ def append_turn_scoring_log(
         "session_id": session_id,
         "turn_id": turn_id,
         "scored": True,
+        "scoring_mode": "cumulative",
         "predictions": scoring_payload.get("predictions", {}),
         "latencies_ms": scoring_payload.get("latencies_ms", {}),
         "t_feat_ms": scoring_payload.get("t_feat_ms"),
@@ -408,6 +513,8 @@ def append_turn_scoring_log(
         "t_total_ms": scoring_payload.get("t_total_ms"),
         "rtf": scoring_payload.get("rtf"),
         "audio_duration_sec": scoring_payload.get("audio_duration_sec"),
+        "c_turns": scoring_payload.get("c_turns"),
+        "c_weight_sec": scoring_payload.get("c_weight_sec"),
         "alpha_t": scoring_payload.get("alpha_t", {}),
         "feature_path": scoring_payload.get("feature_path"),
     }
@@ -616,6 +723,7 @@ def clear_user_session_state(user_key: str, delete_turns_file: bool = True) -> N
         return
 
     clear_conversation_lease(key, force=True)
+    clear_cumulative_scoring_state(key)
 
     if delete_turns_file:
         for fname in ("turns.jsonl", "scores.jsonl"):

@@ -52,6 +52,7 @@ from phase2.services.session_manager import (
     clear_conversation_lease,
     derive_stage_state_from_turns,
     get_or_load_key_history,
+    get_or_update_c_features,
     is_bot_audio_playing,
     next_turn_id,
     normalize_user_key,
@@ -81,6 +82,8 @@ _SCORING_EXECUTOR = ThreadPoolExecutor(max_workers=5, thread_name_prefix="mindmi
 
 
 def _run_turn_scoring_sync(
+    session_key: str,
+    turn_id: str,
     audio_source: Optional[str | bytes],
     transcript: str,
 ) -> tuple[dict, np.ndarray, np.ndarray]:
@@ -88,10 +91,17 @@ def _run_turn_scoring_sync(
     engine = get_personality_engine()
 
     u_a, u_l, t_feat_ms, duration_sec = extractor.extract(audio_source, transcript)
-    result = engine.predict(u_a, u_l)
+    c_ua, c_ul, c_turns, c_weight_sec = get_or_update_c_features(
+        session_key=session_key,
+        turn_id=turn_id,
+        u_a=u_a,
+        u_l=u_l,
+        duration_sec=duration_sec,
+    )
+    result = engine.predict(c_ua, c_ul)
 
     t_total_ms = float(t_feat_ms) + float(result.t_inf_ms)
-    denom_ms = max(float(duration_sec) * 1000.0, 1e-6)
+    denom_ms = max(float(c_weight_sec) * 1000.0, 1e-6)
     rtf = t_total_ms / denom_ms
 
     payload = {
@@ -102,6 +112,8 @@ def _run_turn_scoring_sync(
         "t_total_ms": round(t_total_ms, 3),
         "rtf": round(float(rtf), 4),
         "audio_duration_sec": round(float(duration_sec), 3),
+        "c_turns": c_turns,
+        "c_weight_sec": c_weight_sec,
         "alpha_t": result.alpha_t,
     }
     return payload, np.asarray(u_a, dtype=np.float32), np.asarray(u_l, dtype=np.float32)
@@ -625,6 +637,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             payload, u_a, u_l = await loop.run_in_executor(
                 _SCORING_EXECUTOR,
                 _run_turn_scoring_sync,
+                self._session_key,
+                turn_id,
                 audio_source,
                 transcript,
             )
