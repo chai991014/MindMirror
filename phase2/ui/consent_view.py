@@ -97,7 +97,7 @@ def open_consent_updates(lang_val: Optional[str], existing_consent: Optional[dic
         gr.update(visible=False),  # lang_panel
         gr.update(visible=True),   # consent_panel
         gr.update(visible=False),  # questionnaire_panel
-        gr.update(visible=False),  # voice_panel
+        gr.update(visible=False),  # profile_panel
         gr.update(visible=False),  # admin_panel
         gr.update(visible=False),  # main_ui
         gr.update(visible=False),  # expired_panel

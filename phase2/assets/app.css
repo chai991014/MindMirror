@@ -1,6 +1,6 @@
 /* Voice stream outer container */
 #voice-stream {
-    overflow: hidden !important;
+    overflow-x: clip !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
     height: auto !important;
@@ -22,7 +22,7 @@
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    overflow: hidden !important;
+    overflow-x: clip !important;
 }
 
 /* Waveform container height (adjust height/min-height/max-height here to resize) */
@@ -44,11 +44,11 @@
 #voice-stream .button-wrap {
     display: flex !important;
     flex-direction: row !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     justify-content: center !important;
     align-items: center !important;
     gap: 8px !important;
-    width: fit-content !important;
+    width: 100% !important;
     max-width: 100% !important;
     margin: 8px auto 4px auto !important;
     transform: none !important;
@@ -60,7 +60,10 @@
     width: auto !important;
     min-width: 0 !important;
     max-width: none !important;
-    flex: 0 0 auto !important;
+    flex: 0 1 auto !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
     margin: 0 !important;
 }
 
@@ -97,7 +100,7 @@
     gap: 8px;
     border-radius: 10px;
     border: 1px solid rgba(56, 189, 248, 0.28);
-    background: rgba(15, 23, 42, 0.35);
+    background: #0f172a;
     box-sizing: border-box;
     transform: translateZ(0);
     backface-visibility: hidden;

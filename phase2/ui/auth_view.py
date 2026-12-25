@@ -101,7 +101,7 @@ def back_to_key_entry():
         gr.update(visible=False),  # lang_panel
         gr.update(visible=False),  # consent_panel
         gr.update(visible=False),  # questionnaire_panel
-        gr.update(visible=False),  # voice_panel
+        gr.update(visible=False),  # profile_panel
         gr.update(visible=False),  # register_panel
         gr.update(visible=False),  # admin_panel
         gr.update(value="", visible=False),
@@ -117,7 +117,7 @@ def return_to_start(locked_key: Optional[str], sid: Optional[str]):
         gr.update(visible=False),  # lang_panel
         gr.update(visible=False),  # consent_panel
         gr.update(visible=False),  # questionnaire_panel
-        gr.update(visible=False),  # voice_panel
+        gr.update(visible=False),  # profile_panel
         gr.update(visible=False),  # register_panel
         gr.update(visible=False),  # admin_panel
         gr.update(visible=False),  # main_ui

@@ -411,7 +411,7 @@ def _voice_panel_updates(
         gr.update(visible=False),  # init_panel
         gr.update(visible=False),  # lang_panel
         gr.update(visible=False),  # questionnaire_panel
-        gr.update(visible=True),   # profile_panel (formerly voice_panel)
+        gr.update(visible=True),   # profile_panel
         gr.update(visible=False),  # admin_panel
         gr.update(visible=False),  # main_ui
         gr.update(visible=False),  # expired_panel

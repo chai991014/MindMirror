@@ -1,5 +1,5 @@
-import asyncio
 import json
+import os
 import time
 from typing import Optional
 
@@ -33,6 +33,35 @@ from phase2.services.session_manager import (
     user_log_path,
 )
 from phase2.ui.register_view import format_profile_field_label
+
+
+def build_rtc_configuration() -> dict:
+    ice_servers: list[dict] = [
+        {"urls": ["stun:stun.l.google.com:19302"]},
+    ]
+    turn_urls_raw = os.getenv("WEBRTC_TURN_URLS", "").strip()
+    turn_user = os.getenv("WEBRTC_TURN_USERNAME", "").strip()
+    turn_cred = os.getenv("WEBRTC_TURN_CREDENTIAL", "").strip()
+
+    if turn_urls_raw:
+        urls = [u.strip() for u in turn_urls_raw.split(",") if u.strip()]
+        if urls:
+            entry: dict = {"urls": urls}
+            if turn_user and turn_cred:
+                entry["username"] = turn_user
+                entry["credential"] = turn_cred
+            ice_servers.append(entry)
+
+    extra_json = os.getenv("WEBRTC_ICE_SERVERS_JSON", "").strip()
+    if extra_json:
+        try:
+            extra_servers = json.loads(extra_json)
+            if isinstance(extra_servers, list):
+                ice_servers.extend(extra_servers)
+        except json.JSONDecodeError:
+            pass
+
+    return {"iceServers": ice_servers}
 
 
 def _format_ocean_compact(scores: Optional[dict]) -> str:
@@ -96,13 +125,27 @@ def build_ocean_scores_markdown(user_key: Optional[str], lang_val: str = "en") -
             f"**BFI-44 OCEAN score:** {bfi_str}  \n"
             f"**模型预测 (MirrorNet):** {mirror_str}  \n"
             f"**模型预测 (Acoustic LGBM):** {lgbm_str}\n\n"
-            "<div style='text-align: center;'><strong> ⚠️ 提示：</strong>聊到会话提示弹窗出现为止。</div>"
+            
+            "<div style='text-align: center;'>"
+            "<span style='display: inline-block; font-size: 1.15rem; line-height: 1.4; "
+            "padding: 4px 12px; border-radius: 8px; "
+            "background: rgba(245, 158, 11, 0.12); "
+            "border: 1px solid rgba(245, 158, 11, 0.35);'>"
+            "<strong>⚠️ 提示：</strong>聊到会话提示弹窗出现为止。"
+            "</span></div>"
         )
     return (
         f"**BFI-44 OCEAN score:** {bfi_str}  \n"
         f"**Model Pred (MirrorNet):** {mirror_str}  \n"
         f"**Model Pred (Acoustic LGBM):** {lgbm_str}\n\n"
-        "<div style='text-align: center;'><strong> ⚠️ NOTE: </strong>chat until session notice pops out.</div>"
+        
+        "<div style='text-align: center;'>"
+        "<span style='display: inline-block; font-size: 1.15rem; line-height: 1.4; "
+        "padding: 4px 12px; border-radius: 8px; "
+        "background: rgba(245, 158, 11, 0.12); "
+        "border: 1px solid rgba(245, 158, 11, 0.35);'>"
+        "<strong>⚠️ NOTE:</strong> chat until session notice pops out."
+        "</span></div>"
     )
 
 
@@ -133,7 +176,7 @@ def enter_conversation_updates(
         gr.update(visible=False),  # init_panel
         gr.update(visible=False),  # lang_panel
         gr.update(visible=False),  # questionnaire_panel
-        gr.update(visible=False),  # voice_panel
+        gr.update(visible=False),  # profile_panel
         gr.update(visible=False),  # admin_panel
         gr.update(visible=True),   # main_ui
         gr.update(visible=False),  # expired_panel
@@ -186,17 +229,31 @@ def build_profile_summary_markdown(
             pred_block = (
                 f"- **模型预测 (MirrorNet)：** {mirror_str}\n"
                 f"- **模型预测 (Acoustic LGBM)：** {lgbm_str}\n\n"
+                "> *OCEAN 说明（0–1）：O 开放性、C 尽责性、E 外向性、A 宜人性、N 神经质（情绪波动倾向）。*\n\n"
+                "> ⚠️ **本次测试已完成，仅支持查看档案与预测结果。**\n\n"
                 "---\n"
-                "*OCEAN 说明（0–1）：O 开放性、C 尽责性、E 外向性、A 宜人性、N 神经质（情绪波动倾向）。*\n"
-                f"> ⚠️ **本次测试已完成，仅支持查看档案与预测结果。**\n\n"
+                "<div style='text-align: center; margin-top: 6px;'>"
+                "<span style='display: inline-block; font-size: 0.95rem; line-height: 1.4; "
+                "padding: 4px 12px; border-radius: 8px; "
+                "background: rgba(245, 158, 11, 0.12); "
+                "border: 1px solid rgba(245, 158, 11, 0.35);'>"
+                "<strong>声明：</strong>本项目仅用于科研与实验测试，预测结果并不准确，仅供参考。"
+                "</span></div>\n\n"
             )
         else:
             pred_block = (
                 f"- **Model Pred (MirrorNet):** {mirror_str}\n"
                 f"- **Model Pred (Acoustic LGBM):** {lgbm_str}\n\n"
+                "> *OCEAN guide (0–1): O = Openness, C = Conscientiousness, E = Extraversion, A = Agreeableness, N = Neuroticism.*\n\n"
+                "> ⚠️ **Session completed — read-only profile & predictions.**\n\n"
                 "---\n"
-                "*OCEAN guide (0–1): O = Openness, C = Conscientiousness, E = Extraversion, A = Agreeableness, N = Neuroticism.*\n"
-                f"> ⚠️ **Session completed — read-only profile & predictions.**\n\n"
+                "<div style='text-align: center; margin-top: 6px;'>"
+                "<span style='display: inline-block; font-size: 0.95rem; line-height: 1.4; "
+                "padding: 4px 12px; border-radius: 8px; "
+                "background: rgba(245, 158, 11, 0.12); "
+                "border: 1px solid rgba(245, 158, 11, 0.35);'>"
+                "<strong>Disclaimer:</strong> Research project &amp; experimental testing only; results are not accurate and are for reference only."
+                "</span></div>\n\n"
             )
     else:
         if is_zh:
@@ -244,7 +301,7 @@ def voice_panel_texts(lang_val: str) -> dict:
             "continue": "继续",
         }
     return {
-        "header": "### Select Mentor Voice",
+        "header": "### Select Output Voice",
         "label": "Voice",
         "choices": [("Male", "male"), ("Female", "female")],
         "back": "Back",
@@ -269,17 +326,12 @@ def build_profile_panel():
 
     return {
         "profile_panel": profile_panel,
-        "voice_panel": profile_panel,
         "profile_summary_md": profile_summary_md,
         "voice_header_md": voice_header_md,
         "voice_radio": voice_radio,
         "voice_back_btn": voice_back_btn,
         "voice_continue_btn": voice_continue_btn,
     }
-
-
-def build_voice_panel():
-    return build_profile_panel()
 
 
 def _render_speaking_wave_html(is_speaking: bool, rms_level: float) -> str:
@@ -551,7 +603,7 @@ def build_conversation_panel(handler: LiveGeminiStreamHandler):
                 "stop": "Stop",
                 "waiting": "Connecting...",
             },
-            rtc_configuration={"iceServers": [{"urls": "stun:stun.l.google.com:19302"}]},
+            rtc_configuration=build_rtc_configuration(),
         )
 
     return {
