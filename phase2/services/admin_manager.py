@@ -312,8 +312,6 @@ def reset_user_key_data(user_key: str) -> None:
         return
 
     clear_user_session_state(key, delete_turns_file=True)
-    clear_questionnaire_state(key, delete_file=True)
-    _write_user_meta(key)
 
 
 def delete_user_key(user_key: Optional[str]) -> tuple[bool, str, str]:
@@ -351,13 +349,11 @@ def build_admin_user_rows() -> list[list[str]]:
             else ("In Progress" if q_state else "Not Started")
         )
         turns_count = len(get_or_load_key_history(k))
-        ocean = get_ocean_display_map(q_state)
         dot = "🟢" if is_user_online(k, now=now_ts) else "⚪"
         rows.append([
             f"{dot} {k}",
             lang,
             q_status,
-            *[ocean[trait] for trait in OCEAN_COLS],
             str(turns_count),
             u_status,
         ])
@@ -570,7 +566,7 @@ def admin_reset_key(target_key: Optional[str]):
     return (
         rows,
         dd_upd,
-        f"Questionnaire, conversation history, and active lease for key **`{key}`** have been reset.",
+        f"Conversation history, and active lease for key **`{key}`** have been reset.",
         profile_md,
         q_md,
         hist_md,

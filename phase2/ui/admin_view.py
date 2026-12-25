@@ -14,8 +14,8 @@ def build_admin_panel():
                 admin_status_md = gr.Textbox(
                     label="Status",
                     value="Ready.",
-                    lines=1,
-                    max_lines=2,
+                    lines=2,
+                    max_lines=3,
                     interactive=False,
                 )
             with gr.Column(scale=1):
@@ -43,7 +43,7 @@ def build_admin_panel():
                 )
 
         admin_users_table = gr.Dataframe(
-            headers=["User Key", "Language", "BFI-44 Progress", "O", "C", "E", "A", "N", "History Turns", "User Status"],
+            headers=["User Key", "Language", "BFI-44 Progress", "History Turns", "User Status"],
             datatype="str",
             value=[],
             interactive=False,

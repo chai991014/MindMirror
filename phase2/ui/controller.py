@@ -35,9 +35,9 @@ from phase2.ui.consent_view import (
     CONSENT_VERSION,
     open_consent_updates,
 )
-from phase2.ui.conversation_view import (
+from phase2.ui.conversation_view import enter_conversation_updates
+from phase2.ui.profile_view import (
     build_profile_summary_markdown,
-    enter_conversation_updates,
     voice_panel_texts,
 )
 from phase2.ui.questionnaire_view import (
@@ -90,7 +90,7 @@ def continue_with_key(raw_user_key: str):
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
     no_q_skip = tuple(gr.skip() for _ in range(NUM_QUESTIONS))
     no_admin_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
-    no_voice_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
+    no_voice_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
 
     if not selected_key:
         err_msg = "Error: Please enter a key code before continuing."
@@ -187,6 +187,8 @@ def continue_with_key(raw_user_key: str):
             *no_q_skip,
             *no_admin_skip,
             v_upd[14],
+            v_upd[15],
+            v_upd[16],
             v_upd[9],
             v_upd[10],
             v_upd[11],
@@ -239,6 +241,8 @@ def continue_with_key(raw_user_key: str):
             *no_q_skip,
             *no_admin_skip,
             v_upd[14],
+            v_upd[15],
+            v_upd[16],
             v_upd[9],
             v_upd[10],
             v_upd[11],
@@ -405,6 +409,11 @@ def _voice_panel_updates(
     t = voice_panel_texts(lang_val)
     saved_voice = get_key_voice_gender(selected_key, default="male")
     summary_md = build_profile_summary_markdown(selected_key, lang_val, include_model_pred=read_only)
+    back_start_label = (
+        "返回起始页"
+        if str(lang_val or "").strip().lower().startswith("zh")
+        else "Back to Start Screen"
+    )
     return (
         gr.update(value=lang_val, interactive=False),
         gr.update(value=selected_key, interactive=False),
@@ -421,13 +430,15 @@ def _voice_panel_updates(
         gr.update(value=t["continue"], interactive=not read_only),
         gr.update(value=err_msg, visible=err_visible),
         gr.update(value=summary_md),
+        gr.update(visible=not read_only),
+        gr.update(value=back_start_label, visible=read_only),
     )
 
 
 def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answers):
     selected_key = normalize_user_key(raw_user_key)
     no_conv_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), False)
-    no_voice_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
+    no_voice_skip = (gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
 
     if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         err_msg = "Error: Missing or unregistered participant key."
@@ -487,6 +498,8 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
         v_upd[13],
         *no_conv_skip,
         v_upd[14],
+        v_upd[15],
+        v_upd[16],
         v_upd[9],
         v_upd[10],
         v_upd[11],

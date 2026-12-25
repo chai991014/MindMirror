@@ -29,10 +29,10 @@ from phase2.ui.controller import (
 from phase2.ui.consent_view import build_consent_panel
 from phase2.ui.conversation_view import (
     build_conversation_panel,
-    build_profile_panel,
     refresh_ocean_on_enter,
     sync_transcript,
 )
+from phase2.ui.profile_view import build_profile_panel
 from phase2.ui.questionnaire_view import (
     build_questionnaire_panel,
     save_questionnaire_progress,
@@ -283,6 +283,8 @@ def build_ui(
                 admin["admin_q_md"],
                 admin["admin_hist_md"],
                 profile["profile_summary_md"],
+                profile["voice_panel"],
+                profile["profile_back_start_btn"],
                 profile["voice_header_md"],
                 profile["voice_radio"],
                 profile["voice_back_btn"],
@@ -401,6 +403,8 @@ def build_ui(
                 conv["expiry_countdown_box"],
                 main_ui_visible_state,
                 profile["profile_summary_md"],
+                profile["voice_panel"],
+                profile["profile_back_start_btn"],
                 profile["voice_header_md"],
                 profile["voice_radio"],
                 profile["voice_back_btn"],
@@ -420,6 +424,22 @@ def build_ui(
                 quest["questionnaire_panel"],
             ],
             queue=False,
+        )
+
+        profile["profile_back_start_btn"].click(
+            fn = back_to_key_entry,
+            inputs = None,
+            outputs = [
+                auth["init_panel"],
+                auth["lang_panel"],
+                consent["consent_panel"],
+                quest["questionnaire_panel"],
+                profile["profile_panel"],
+                reg["register_panel"],
+                admin["admin_panel"],
+                auth["init_error_box"],
+            ],
+            queue = False,
         )
 
         profile["voice_continue_btn"].click(
