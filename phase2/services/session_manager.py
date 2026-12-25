@@ -16,7 +16,9 @@ from phase2.core.config import (
     KEY_LEASE_TTL_SEC,
     MAX_AUDIO_SEC,
     MIN_AUDIO_SEC,
+    MIN_VALID_TURN_SEC,
     SAVE_TURN_AUDIO,
+    STAGE_TRANSITION_CONFIGS,
 )
 from phase2.core.prompt import TAT_STAGES
 
@@ -145,10 +147,10 @@ def start_conversation_lease(user_key: str, session_id: str, now: Optional[float
     with _LEASE_LOCK:
         _prune_expired_leases_locked(ts)
         prev = ACTIVE_KEY_LEASES.get(key)
-        if isinstance(prev, dict) and prev.get("session_id") not in (None, sid):
-            BOT_PLAYING_KEYS.discard(key)
-            BOT_PLAYING_UNTIL.pop(key, None)
+        need_reset_playing = isinstance(prev, dict) and prev.get("session_id") not in (None, sid)
         ACTIVE_KEY_LEASES[key] = {"session_id": sid, "last_seen": ts}
+    if need_reset_playing:
+        set_bot_playing_state(key, False)
 
 
 def clear_conversation_lease(
@@ -514,14 +516,35 @@ def derive_stage_state_from_turns(user_key: str) -> dict:
     pending_next_stage = None
     pending_transition_reason = None
     session_finished = False
+
+    stage4_name = TAT_STAGES[-1]
+    stage4_cfg = STAGE_TRANSITION_CONFIGS.get(stage4_name)
+    start_idx = (last_complete_idx + 1) if last_complete_idx is not None else 0
+    stage4_turns_recs = [
+        r for r in records[start_idx:]
+        if r.get("turn_type") == "user_turn" and r.get("stage") == stage4_name
+    ]
+    calc_turns = sum(
+        1 for r in stage4_turns_recs
+        if float(r.get("audio_duration_sec") or 0.0) >= MIN_VALID_TURN_SEC
+    )
+    calc_audio_sec = sum(
+        float(r.get("audio_duration_sec") or 0.0) for r in stage4_turns_recs
+    )
+    stage4_met = bool(stage4_cfg) and (
+        (calc_turns >= int(stage4_cfg["min_turns"]) and calc_audio_sec >= float(stage4_cfg["target_audio_sec"]))
+        or (calc_turns >= int(stage4_cfg["max_turns"]) and calc_audio_sec >= float(stage4_cfg["min_audio_sec"]))
+    )
+
+
     if stage_complete and last_complete_idx is not None:
         complete_rec = records[last_complete_idx]
         pending_transition_reason = complete_rec.get("transition_reason")
         if stage_idx + 1 < len(TAT_STAGES):
             pending_next_stage = TAT_STAGES[stage_idx + 1]
-        else:
+        elif stage4_met:
             session_finished = True
-    elif stage_idx == len(TAT_STAGES) - 1 and consumed_after_complete:
+    elif stage_idx == len(TAT_STAGES) - 1 and consumed_after_complete and stage4_met:
         session_finished = True
 
     raw_turns = max(0, int(last_user_turn.get("raw_turns") or 0))

@@ -266,6 +266,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         self._pending_transition_reason: Optional[str] = None
         self._pending_stage_cue: Optional[str] = None
         self._session_finished: bool = False
+        self._goodbye_prompt_pending: bool = False
         self._goodbye_sent: bool = False
         self._goodbye_finalize_task: Optional[asyncio.Task] = None
         self._awaiting_goodbye_audio: bool = False
@@ -337,6 +338,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 except asyncio.TimeoutError:
                     pass
         self._goodbye_finalize_task = None
+        self._goodbye_prompt_pending = False
         self._awaiting_goodbye_audio = False
         self._goodbye_turn_completed = False
         self._current_turn_is_stage_cue = False
@@ -522,6 +524,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             pending_next_stage = state["pending_next_stage"]
             self._pending_transition_reason = state.get("pending_transition_reason")
             self._pending_stage_cue = None
+            self._goodbye_prompt_pending = False
+            self._current_turn_is_goodbye = False
             self._goodbye_sent = False
             self._awaiting_goodbye_audio = False
             self._goodbye_turn_completed = False
@@ -674,7 +678,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                             continue
 
                         in_tx = getattr(server_content, "input_transcription", None)
-                        if in_tx and getattr(in_tx, "text", None) and not (self._goodbye_sent or self._session_finished):
+                        if in_tx and getattr(in_tx, "text", None) and not self._goodbye_sent:
                             self._user_buf.append(in_tx.text)
 
                         out_tx = getattr(server_content, "output_transcription", None)
@@ -743,9 +747,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                             is_stage_cue = self._current_turn_is_stage_cue
                             self._current_turn_is_stage_cue = False
 
-                            is_goodbye = self._current_turn_is_goodbye
-                            self._current_turn_is_goodbye = False
-
                             turn_pcm_bytes = self._capture.take_turn_pcm_and_reset()
 
                             if is_greeting:
@@ -754,7 +755,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 turn_type = "silence_nudge"
                             elif is_stage_cue and not u_text and not turn_pcm_bytes:
                                 turn_type = "stage_cue"
-                            elif self._goodbye_sent or self._session_finished:
+                            elif self._goodbye_sent:
                                 turn_type = "goodbye"
                             elif not u_text and not turn_pcm_bytes:
                                 turn_type = "silence_nudge"
@@ -774,7 +775,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 self._capture.start_thinking_capture()
                             cue_send_failed = False
                             should_send_stage_cue = False
-                            should_send_goodbye = False
 
                             if u_text or b_text or turn_pcm_bytes:
                                 turn_id = next_turn_id(self._session_key)
@@ -784,7 +784,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 logged_stage = self._stage
                                 transition_reason: Optional[str] = None
                                 stage_complete_flag = False
-                                just_finished_final_stage = False
 
                                 if self._stage_complete_pending and turn_type == "user_turn" and not self._session_finished:
                                     stage_idx = TAT_STAGES.index(self._stage) if self._stage in TAT_STAGES else 0
@@ -794,11 +793,9 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                         logged_stage = self._stage
                                         should_send_stage_cue = True
                                     else:
-                                        self._session_finished = True
                                         logged_stage = self._stage
                                         self._pending_stage_cue = None
-                                        just_finished_final_stage = True
-                                        should_send_goodbye = True
+                                        self._current_turn_is_goodbye = True
                                     self._raw_turns = 0
                                     self._stage_turns = 0
                                     self._stage_audio_sec = 0.0
@@ -832,16 +829,19 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                         )
                                         if hit_target or hit_soft_cap:
                                             reason = "audio_target" if hit_target else "soft_cap"
-                                            self._stage_complete_pending = True
-                                            self._pending_transition_reason = reason
                                             transition_reason = reason
                                             stage_complete_flag = True
                                             stage_idx = TAT_STAGES.index(self._stage) if self._stage in TAT_STAGES else 0
                                             if stage_idx + 1 < len(TAT_STAGES):
+                                                self._stage_complete_pending = True
+                                                self._pending_transition_reason = reason
                                                 next_stage = TAT_STAGES[stage_idx + 1]
                                                 self._pending_stage_cue = build_stage_transition_cue(next_stage, self._language)
                                             else:
                                                 self._pending_stage_cue = None
+                                                self._stage_complete_pending = False
+                                                self._pending_transition_reason = None
+                                                self._current_turn_is_goodbye = True
 
                                     if u_text:
                                         wav_path = user_log_path(self._session_key, "audio") / f"{turn_id}.wav"
@@ -886,8 +886,32 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 )
 
                                 cue_attempted = False
-                                if should_send_goodbye and not self._goodbye_sent:
+                                if (
+                                        turn_type == "user_turn"
+                                        and self._current_turn_is_goodbye
+                                        and not self._goodbye_prompt_pending
+                                        and not self._goodbye_sent
+                                ):
+                                    self._current_turn_is_goodbye = False
+                                    self._pending_nudge_attempt = None
+                                    goodbye_prompt = build_session_goodbye_prompt(self._language)
+                                    ok = await self._send_system_prompt(
+                                        goodbye_prompt,
+                                        "SESSION_GOODBYE_PRE",
+                                        turn_complete=False,
+                                    )
                                     cue_attempted = True
+                                    cue_send_failed = not ok
+                                    if ok:
+                                        self._goodbye_prompt_pending = True
+                                elif (
+                                        self._goodbye_prompt_pending
+                                        and not self._goodbye_sent
+                                        and turn_type == "user_turn"
+                                ):
+                                    self._goodbye_prompt_pending = False
+                                    self._session_finished = True
+                                    self._pending_nudge_attempt = None
                                     self._user_speaking = False
                                     self._user_rms_level = 0.0
                                     self._capture.reset_for_new_session()
@@ -896,20 +920,13 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                             await self._session.send_realtime_input(audio_stream_end=True)
                                         except Exception:
                                             pass
-                                    goodbye_prompt = build_session_goodbye_prompt(self._language)
-                                    self._awaiting_goodbye_audio = True
-                                    self._goodbye_turn_completed = False
-                                    ok = await self._send_system_prompt(goodbye_prompt, "SESSION_GOODBYE")
-                                    cue_send_failed = not ok
-                                    if ok:
-                                        self._goodbye_sent = True
-                                        self._current_turn_is_goodbye = True
-                                        if self._goodbye_finalize_task is None or self._goodbye_finalize_task.done():
-                                            self._goodbye_finalize_task = asyncio.create_task(
-                                                self._finalize_goodbye_after_playback()
-                                            )
-                                    else:
-                                        self._awaiting_goodbye_audio = False
+                                    self._awaiting_goodbye_audio = False
+                                    self._goodbye_turn_completed = True
+                                    self._goodbye_sent = True
+                                    if self._goodbye_finalize_task is None or self._goodbye_finalize_task.done():
+                                        self._goodbye_finalize_task = asyncio.create_task(
+                                            self._finalize_goodbye_after_playback()
+                                        )
                                 elif should_send_stage_cue and self._pending_stage_cue:
                                     cue_attempted = True
                                     ok = await self._send_pending_stage_cue()
@@ -918,7 +935,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                                 print(
                                     f"[STAGE_DBG] logged key={self._session_key} turn_id={turn_id} "
                                     f"type={turn_type} stage={logged_stage!r} complete={stage_complete_flag} "
-                                    f"finished={self._session_finished or just_finished_final_stage} "
+                                    f"finished={self._session_finished} "
                                     f"reason={logged_reason!r} cue_pending={bool(self._pending_stage_cue)} "
                                     f"cue_attempted={cue_attempted} cue_failed={cue_send_failed}",
                                     flush=True,
@@ -1042,7 +1059,7 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             return
 
     async def receive(self, frame: tuple[int, np.ndarray]) -> None:
-        if self._closed or self._shutting_down or self._session_finished or self._goodbye_sent or frame is None:
+        if self._closed or self._shutting_down or self._goodbye_sent or frame is None:
             self._user_speaking = False
             self._user_rms_level = 0.0
             return
