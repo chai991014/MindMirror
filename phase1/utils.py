@@ -5,6 +5,7 @@ import json
 import random
 from typing import Any
 
+import joblib
 import numpy as np
 import torch
 from sklearn.preprocessing import StandardScaler
@@ -90,10 +91,6 @@ def load_phase1_data(
     scale_acoustic: bool = True,
     normalize_lexical: bool = False,
 ) -> dict[str, Any]:
-    """
-    Loads fixed train/val/test feature caches, filters targets to the 5 OCEAN traits
-    (dropping 'interview'), and fits feature scalers strictly on the training split.
-    """
     os.makedirs(output_dir, exist_ok=True)
     splits_data: dict[str, dict[str, Any]] = {}
 
@@ -117,16 +114,23 @@ def load_phase1_data(
         }
 
     acoustic_scaler: StandardScaler | None = None
+    scaler_path: str | None = None
     if scale_acoustic:
         acoustic_scaler = StandardScaler()
-        splits_data["train"]["u_A"] = acoustic_scaler.fit_transform(
-            splits_data["train"]["u_A"]
+        train_scaled = acoustic_scaler.fit_transform(splits_data["train"]["u_A"])
+        splits_data["train"]["u_A"] = np.nan_to_num(
+            train_scaled, nan=0.0, posinf=0.0, neginf=0.0
         ).astype(np.float32)
         for split_name in ["val", "test"]:
             scaled = acoustic_scaler.transform(splits_data[split_name]["u_A"])
             splits_data[split_name]["u_A"] = np.nan_to_num(
                 scaled, nan=0.0, posinf=0.0, neginf=0.0
             ).astype(np.float32)
+
+        ckpt_dir = os.path.join(output_dir, "checkpoints")
+        os.makedirs(ckpt_dir, exist_ok=True)
+        scaler_path = os.path.join(ckpt_dir, "acoustic_scaler.joblib")
+        joblib.dump(acoustic_scaler, scaler_path)
 
     if normalize_lexical:
         for split_name in ["train", "val", "test"]:
@@ -138,6 +142,7 @@ def load_phase1_data(
         "splits": splits_data,
         "ocean_cols": OCEAN_COLS,
         "acoustic_scaler": acoustic_scaler,
+        "scaler_path": scaler_path,
         "output_dir": output_dir,
     }
 

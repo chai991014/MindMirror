@@ -102,5 +102,48 @@
       "linguistic_share_pct": 69.71786689758301
     }
   },
-  "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt"
+  "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt",
+  "zeroing_xai_test": {
+    "openness": {
+      "delta_y_acoustic": -0.03540017083287239,
+      "delta_y_linguistic": 0.17036376893520355,
+      "delta_mae": 0.014410525560379028,
+      "delta_alpha_t": -0.09625593572854996
+    },
+    "conscientiousness": {
+      "delta_y_acoustic": 0.00535844499245286,
+      "delta_y_linguistic": -0.0951804667711258,
+      "delta_mae": 0.011907599866390228,
+      "delta_alpha_t": -0.08483792096376419
+    },
+    "extraversion": {
+      "delta_y_acoustic": -0.044550299644470215,
+      "delta_y_linguistic": 0.11423148959875107,
+      "delta_mae": 0.01574341207742691,
+      "delta_alpha_t": 0.005526671186089516
+    },
+    "agreeableness": {
+      "delta_y_acoustic": -0.04541517421603203,
+      "delta_y_linguistic": -0.0847206860780716,
+      "delta_mae": 0.006048679351806641,
+      "delta_alpha_t": -0.11541587859392166
+    },
+    "neuroticism": {
+      "delta_y_acoustic": -0.06647773832082748,
+      "delta_y_linguistic": 0.11026807874441147,
+      "delta_mae": 0.02528335154056549,
+      "delta_alpha_t": -0.07290387898683548
+    }
+  },
+  "zeroing_xai_clip": [
+    0.0,
+    1.0
+  ],
+  "signed_bias": {
+    "openness": 0.005573301110416651,
+    "conscientiousness": -0.013753880746662617,
+    "extraversion": -0.005079003516584635,
+    "agreeableness": -0.007919359020888805,
+    "neuroticism": 0.012226561084389687
+  }
 }

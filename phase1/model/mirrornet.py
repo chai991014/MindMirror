@@ -194,6 +194,43 @@ def compute_forward_xai_shares(
     return summary
 
 
+def compute_zeroing_xai_and_bias(
+    model: MirrorNet,
+    u_a_t: torch.Tensor,
+    u_l_t: torch.Tensor,
+    y_true: np.ndarray,
+    base_preds: np.ndarray,
+    base_alpha: np.ndarray,
+) -> tuple[dict[str, dict[str, float]], dict[str, float]]:
+    """End-to-end zeroing perturbation XAI anchor and signed prediction bias."""
+    zeros_a = torch.zeros_like(u_a_t)
+    zeros_l = torch.zeros_like(u_l_t)
+
+    with torch.inference_mode():
+        no_a_raw, no_a_alpha = model(zeros_a, u_l_t)
+        no_l_raw, _ = model(u_a_t, zeros_l)
+
+    no_a_pred = np.clip(no_a_raw.cpu().numpy(), 0.0, 1.0).astype(np.float32)
+    no_l_pred = np.clip(no_l_raw.cpu().numpy(), 0.0, 1.0).astype(np.float32)
+    no_a_alpha_np = no_a_alpha.cpu().numpy()
+
+    zeroing_xai: dict[str, dict[str, float]] = {}
+    signed_bias: dict[str, float] = {}
+
+    for idx, trait in enumerate(OCEAN_COLS):
+        base_mae = float(mean_absolute_error(y_true[:, idx], base_preds[:, idx]))
+        no_a_mae = float(mean_absolute_error(y_true[:, idx], no_a_pred[:, idx]))
+        zeroing_xai[trait] = {
+            "delta_y_acoustic": float(np.mean(base_preds[:, idx] - no_a_pred[:, idx])),
+            "delta_y_linguistic": float(np.mean(base_preds[:, idx] - no_l_pred[:, idx])),
+            "delta_mae": float(no_a_mae - base_mae),
+            "delta_alpha_t": float(np.mean(no_a_alpha_np[:, idx] - base_alpha[:, idx])),
+        }
+        signed_bias[trait] = float(np.mean(base_preds[:, idx] - y_true[:, idx]))
+
+    return zeroing_xai, signed_bias
+
+
 def run():
     set_seed(SEED)
     log_dir = os.path.join(OUTPUT_DIR, "logs")
@@ -365,6 +402,14 @@ def run():
     xai_test = compute_forward_xai_shares(
         test_alpha_np, u_a_test, u_l_test, u_a_mean, u_a_std, u_l_mean, u_l_std
     )
+    zeroing_xai_test, signed_bias = compute_zeroing_xai_and_bias(
+        model=model,
+        u_a_t=u_a_test_t,
+        u_l_t=u_l_test_t,
+        y_true=y_test,
+        base_preds=test_preds,
+        base_alpha=test_alpha_np,
+    )
 
     per_trait_val = {}
     for idx, trait in enumerate(OCEAN_COLS):
@@ -377,9 +422,18 @@ def run():
             f"Val LingShare: {xai_val[trait]['linguistic_share_pct']:5.1f}%"
         )
 
+    print("\n--- TEST ZEROING PERTURBATION XAI & SIGNED BIAS (clip=[0.0, 1.0]) ---")
+    for trait in OCEAN_COLS:
+        z = zeroing_xai_test[trait]
+        print(
+            f"    - {trait:<18} | d_y_A: {z['delta_y_acoustic']:+.5f} | "
+            f"d_y_L: {z['delta_y_linguistic']:+.5f} | d_MAE: {z['delta_mae']:+.5f} | "
+            f"d_alpha_t: {z['delta_alpha_t']:+.5f} | bias: {signed_bias[trait]:+.5f}"
+        )
+
     overall_val_mse = float(mean_squared_error(y_val, val_preds))
     overall_val_mae = float(mean_absolute_error(y_val, val_preds))
-    print(f"[✓] Best Epoch: {best_epoch} | Overall Val MSE: {overall_val_mse:.5f} | Overall Val MAE: {overall_val_mae:.5f}")
+    print(f"\n[✓] Best Epoch: {best_epoch} | Overall Val MSE: {overall_val_mse:.5f} | Overall Val MAE: {overall_val_mae:.5f}")
 
     meta = {
         "model_name": model_tag,
@@ -406,6 +460,9 @@ def run():
         "per_trait_val": per_trait_val,
         "forward_xai_val": xai_val,
         "forward_xai_test": xai_test,
+        "zeroing_xai_test": zeroing_xai_test,
+        "zeroing_xai_clip": [0.0, 1.0],
+        "signed_bias": signed_bias,
         "checkpoint_path": ckpt_path,
     }
     pred_path = save_model_predictions(

@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+from typing import Any
 import numpy as np
 from scipy.stats import pearsonr
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -36,7 +37,7 @@ def safe_pearson(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     return float(r_val) if np.isfinite(r_val) else 0.0
 
 
-def evaluate_split(preds: np.ndarray, targets: np.ndarray, ocean_cols: list[str]) -> dict:
+def evaluate_split(preds: np.ndarray, targets: np.ndarray, ocean_cols: list[str]) -> dict[str, Any]:
     per_trait = {}
     for idx, trait in enumerate(ocean_cols):
         yt = targets[:, idx]
@@ -70,6 +71,14 @@ def evaluate_split(preds: np.ndarray, targets: np.ndarray, ocean_cols: list[str]
         "std_ratio": float(np.mean([per_trait[t]["std_ratio"] for t in ocean_cols])),
     }
     return {"overall": overall, "per_trait": per_trait}
+
+
+def _extract_mirrornet_zeroing_xai(meta: dict[str, Any]) -> dict[str, Any] | None:
+    for key in ("zeroing_xai_test", "mirrornet_zeroing_xai_test", "zeroing_xai"):
+        payload = meta.get(key)
+        if isinstance(payload, dict) and payload:
+            return payload
+    return None
 
 
 def run():
@@ -116,7 +125,7 @@ def run():
             )
 
         meta_path = os.path.join(OUTPUT_DIR, "predictions", f"meta_{model_key}.json")
-        meta = {}
+        meta: dict[str, Any] = {}
         if os.path.exists(meta_path):
             with open(meta_path, "r", encoding="utf-8") as f:
                 meta = json.load(f)
@@ -178,15 +187,19 @@ def run():
         print(f"  {item['display_name']:<44} -> " + " | ".join(parts))
 
     mn_item = next((m for m in loaded_models if m["model_key"] == "mirrornet"), None)
-    if mn_item and "forward_xai_test" in mn_item["meta"]:
-        print("\n--- MIRRORNET FORWARD XAI ATTRIBUTION (TEST SET) ---")
+    zeroing_xai = _extract_mirrornet_zeroing_xai(mn_item["meta"]) if mn_item else None
+    if zeroing_xai:
+        print("\n--- MIRRORNET ZEROING PERTURBATION XAI (TEST SET, clip=[0.0, 1.0]) ---")
         for trait in OCEAN_COLS:
-            xai_t = mn_item["meta"]["forward_xai_test"][trait]
+            row = zeroing_xai.get(trait, {})
             print(
-                f"  {trait:<18} | mean_alpha_t: {xai_t['mean_alpha_t']:.4f} | "
-                f"Acoustic Share: {xai_t['acoustic_share_pct']:5.1f}% | "
-                f"Linguistic Share: {xai_t['linguistic_share_pct']:5.1f}%"
+                f"  {trait:<18} | d_y_A: {row.get('delta_y_acoustic', float('nan')):+.5f} | "
+                f"d_y_L: {row.get('delta_y_linguistic', float('nan')):+.5f} | "
+                f"d_MAE: {row.get('delta_mae', float('nan')):+.5f} | "
+                f"d_alpha_t: {row.get('delta_alpha_t', float('nan')):+.5f}"
             )
+    else:
+        print("\n[INFO] MirrorNet zeroing perturbation XAI anchor not found in meta_mirrornet.json (clip=[0.0, 1.0]).")
 
     summary_csv_path = os.path.join(eval_dir, "phase1_summary_metrics.csv")
     with open(summary_csv_path, "w", newline="", encoding="utf-8") as f:
@@ -215,14 +228,20 @@ def run():
         writer.writerows(per_trait_rows)
 
     full_json_path = os.path.join(eval_dir, "phase1_full_evaluation.json")
-    serializable_results = {
-        item["model_key"]: {
+    serializable_results: dict[str, Any] = {}
+    for item in loaded_models:
+        entry: dict[str, Any] = {
             "display_name": item["display_name"],
             "val": item["val"],
             "test": item["test"],
         }
-        for item in loaded_models
-    }
+        if item["model_key"] == "mirrornet":
+            if zeroing_xai is not None:
+                entry["zeroing_xai_test"] = zeroing_xai
+            if "signed_bias" in item["meta"]:
+                entry["signed_bias"] = item["meta"]["signed_bias"]
+        serializable_results[item["model_key"]] = entry
+
     with open(full_json_path, "w", encoding="utf-8") as f:
         json.dump(serializable_results, f, indent=2)
 
