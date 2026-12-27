@@ -68,6 +68,19 @@ def build_admin_panel():
                     variant="stop",
                 )
 
+        admin_pending_action_state = gr.State("")
+        admin_pending_key_state = gr.State("")
+
+        with gr.Row(visible=False) as admin_confirm_row:
+            with gr.Column():
+                with gr.Row():
+                    admin_confirm_md = gr.Markdown("")
+                with gr.Row():
+                    with gr.Column():
+                        admin_confirm_yes_btn = gr.Button("Confirm", variant="stop", scale=1)
+                    with gr.Column():
+                        admin_confirm_no_btn = gr.Button("Cancel", variant="secondary", scale=1)
+
         with gr.Tabs():
             with gr.Tab("Profile"):
                 admin_profile_md = gr.Markdown("")
@@ -86,6 +99,12 @@ def build_admin_panel():
         "admin_refresh_btn": admin_refresh_btn,
         "admin_reset_key_btn": admin_reset_key_btn,
         "admin_delete_key_btn": admin_delete_key_btn,
+        "admin_confirm_row": admin_confirm_row,
+        "admin_confirm_md": admin_confirm_md,
+        "admin_confirm_yes_btn": admin_confirm_yes_btn,
+        "admin_confirm_no_btn": admin_confirm_no_btn,
+        "admin_pending_action_state": admin_pending_action_state,
+        "admin_pending_key_state": admin_pending_key_state,
         "admin_status_md": admin_status_md,
         "admin_profile_md": admin_profile_md,
         "admin_q_md": admin_q_md,

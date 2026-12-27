@@ -39,6 +39,7 @@ from phase2.core.prompt import (
     build_stage_transition_cue,
 )
 from phase2.services.admin_manager import (
+    get_key_language,
     get_key_voice_gender,
     get_user_status,
     voice_gender_to_live_name,
@@ -506,6 +507,15 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                 self._language = str(args[1] or "en")
             elif len(args) == 1:
                 self._language = str(args[0] or "en")
+
+            stored_lang = (get_key_language(self._session_key, default="") or "").strip() if self._session_key else ""
+
+            raw_lang = str(self._language or "").strip()
+            if stored_lang and (
+                not raw_lang
+                or (raw_lang.lower().startswith("en") and stored_lang.lower().startswith("zh"))
+            ):
+                self._language = stored_lang
 
             if self._has_opened_once and not allow_reopen_without_lease and self._session_key:
                 lease_info = ACTIVE_KEY_LEASES.get(self._session_key)

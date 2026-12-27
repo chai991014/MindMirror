@@ -752,3 +752,39 @@ def clear_user_session_state(user_key: str, delete_turns_file: bool = True) -> N
             meta["status"] = "active"
             meta["updated_at"] = datetime.now(timezone.utc).isoformat()
             meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def get_stage_progress_snapshot(user_key: Optional[str]) -> dict:
+    key = normalize_user_key(user_key)
+    default_snap = {
+        "stage": TAT_STAGES[0],
+        "stage_turns": 0,
+        "stage_audio_sec": 0.0,
+        "rem_min_turns": None,
+        "rem_target_audio_sec": None,
+        "session_finished": False,
+    }
+    if not key:
+        return default_snap
+
+    state = derive_stage_state_from_turns(key)
+    stage = state["stage"] if state["stage"] in TAT_STAGES else TAT_STAGES[0]
+    stage_turns = max(0, int(state.get("stage_turns") or 0))
+    stage_audio_sec = max(0.0, float(state.get("stage_audio_sec") or 0.0))
+    session_finished = bool(state.get("session_finished"))
+
+    cfg = STAGE_TRANSITION_CONFIGS.get(stage) or {}
+    min_turns = int(cfg.get("min_turns") or 0)
+    target_audio_sec = float(cfg.get("target_audio_sec") or 0.0)
+
+    rem_turns = 0 if session_finished else max(0, min_turns - stage_turns)
+    rem_audio = 0.0 if session_finished else max(0.0, target_audio_sec - stage_audio_sec)
+
+    return {
+        "stage": stage,
+        "stage_turns": stage_turns,
+        "stage_audio_sec": round(stage_audio_sec, 3),
+        "rem_min_turns": rem_turns,
+        "rem_target_audio_sec": round(rem_audio, 1),
+        "session_finished": session_finished,
+    }

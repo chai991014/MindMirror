@@ -336,6 +336,74 @@ def delete_user_key(user_key: Optional[str]) -> tuple[bool, str, str]:
     return True, key, f"Deleted user key **`{key}`** and removed its folder from `user_db`."
 
 
+def admin_prompt_reset_key(target_key: Optional[str]):
+    key = normalize_user_key(target_key)
+    if not key:
+        return (
+            gr.update(visible=False),
+            "Select a participant key to reset.",
+            "",
+            "",
+        )
+    msg = f"⚠️ Confirm **Reset** for key **`{key}`** (clears turns, scores, audio, features, and active lease)?"
+    return (
+        gr.update(visible=True),
+        msg,
+        "reset",
+        key,
+    )
+
+
+def admin_prompt_delete_user(target_key: Optional[str]):
+    key = normalize_user_key(target_key)
+    if not key:
+        return (
+            gr.update(visible=False),
+            "Select a participant key to delete.",
+            "",
+            "",
+        )
+    msg = f"⚠️ Confirm **Delete** for key **`{key}`** (permanently removes its `user_db` folder)?"
+    return (
+        gr.update(visible=True),
+        msg,
+        "delete",
+        key,
+    )
+
+
+def admin_cancel_confirm():
+    return (
+        gr.update(visible=False),
+        "",
+        "",
+        "",
+    )
+
+
+def admin_execute_confirmed_action(action: Optional[str], target_key: Optional[str]):
+    act = (action or "").strip().lower()
+    key = normalize_user_key(target_key)
+    if act == "reset":
+        rows, dd_upd, status_msg, p_md, q_md, h_md = admin_reset_key(key)
+    elif act == "delete":
+        rows, dd_upd, status_msg, p_md, q_md, h_md = admin_delete_user(key)
+    else:
+        rows, dd_upd, status_msg, p_md, q_md, h_md = admin_refresh_console(key)
+    return (
+        rows,
+        dd_upd,
+        status_msg,
+        p_md,
+        q_md,
+        h_md,
+        gr.update(visible=False),
+        "",
+        "",
+        "",
+    )
+
+
 def build_admin_user_rows() -> list[list[str]]:
     rows: list[list[str]] = []
     now_ts = time.monotonic()
