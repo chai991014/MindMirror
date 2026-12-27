@@ -1,5 +1,6 @@
 import base64
 from pathlib import Path
+import time
 from typing import Optional
 
 import gradio as gr
@@ -51,18 +52,43 @@ def _favicon_data_uri() -> str:
     return f"data:{mime};base64,{b64}"
 
 
-FAVICON_JS = r"""
-() => {
-  const href = document.querySelector('#mm-header-icon-img')?.getAttribute('src');
-  if (!href) return;
-  let link = document.querySelector('link[rel="icon"]');
-  if (!link) {
-    link = document.createElement('link');
-    link.rel = 'icon';
-    document.head.appendChild(link);
-  }
-  link.href = href;
-}
+BUILD_ID = str(int(time.time()))
+
+
+def _build_init_client_js() -> str:
+    icon_uri = _favicon_data_uri()
+    favicon_branch = (
+        f"""
+  const href = document.querySelector('#mm-header-icon-img')?.getAttribute('src') || {icon_uri!r};
+  if (href) {{
+    let link = document.querySelector('link[rel="icon"]');
+    if (!link) {{
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }}
+    link.href = href;
+  }}"""
+        if icon_uri
+        else ""
+    )
+    return f"""
+() => {{
+  const buildId = {BUILD_ID!r};
+  try {{
+    const key = "mm_client_build_id";
+    const guard = "mm_client_reloaded_for";
+    const prev = sessionStorage.getItem(key);
+    if (prev && prev !== buildId && sessionStorage.getItem(guard) !== buildId) {{
+      sessionStorage.setItem(guard, buildId);
+      sessionStorage.setItem(key, buildId);
+      location.replace(location.href);
+      return;
+    }}
+    sessionStorage.setItem(key, buildId);
+  }} catch (_) {{}}
+{favicon_branch}
+}}
 """
 
 
@@ -89,7 +115,7 @@ def build_ui(
         gr.HTML(
             f'<div class="mm-title-row">{icon_html}<h1 class="mm-title-text">MindMirror 心灵之镜</h1></div>'
         )
-        demo.load(fn=None, inputs=None, outputs=None, js=FAVICON_JS)
+        demo.load(fn=None, inputs=None, outputs=None, js=_build_init_client_js())
         gr.Markdown("---")
 
         rendered_count_state = gr.State(0)
