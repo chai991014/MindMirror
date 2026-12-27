@@ -131,14 +131,14 @@ def build_profile_summary_markdown(
     else:
         if is_zh:
             pred_block = (
-                "\n> ⚠️ **建议在安静的环境下尽量一次性完成本次交互测试，以获得更连贯的体验和稳定的语音效果。"
+                "\n> ⚠️ **建议在安静的环境下尽量一次性完成本次交互测试，并确保允许浏览器使用麦克风权限，以获得更连贯的体验和稳定的语音效果。"
                 "若中途不便继续，之后随时可以使用同一 Key 登录，从上次中断处接着聊。**\n\n"
             )
         else:
             pred_block = (
                 "\n> ⚠️ **For a smoother experience and consistent audio quality, we recommend completing this session "
-                "in one sitting in a quiet environment. If you need to step away, you can sign back in with "
-                "the same key anytime to pick up where you left off.**\n\n"
+                "in one sitting in a quiet environment, and making sure to allow microphone permission when prompted. "
+                "If you need to step away, you can sign back in with the same key anytime to pick up where you left off.**\n\n"
             )
     if is_zh:
         return (
