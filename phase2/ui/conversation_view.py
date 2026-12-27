@@ -7,10 +7,10 @@ import gradio as gr
 from fastrtc import WebRTC
 
 from phase1.utils import OCEAN_COLS
+from phase2.core.prompt import TAT_STAGES
 from phase2.core.stream_handler import (
     LiveGeminiStreamHandler,
     get_active_draft_transcript,
-    get_active_user_voice_state,
 )
 from phase2.services.admin_manager import get_user_status
 from phase2.services.questionnaire_store import(
@@ -164,11 +164,16 @@ def build_notice_markdown(lang_val: str = "en") -> str:
 def build_stage_progress_markdown(user_key: Optional[str], lang_val: str = "en") -> str:
     is_zh = str(lang_val or "").strip().lower().startswith("zh")
     key = normalize_user_key(user_key)
+    total_stages = len(TAT_STAGES) if TAT_STAGES else 4
     if not key:
         stage_label, turns_str, audio_str = "-", "-", "-"
     else:
         snap = get_stage_progress_snapshot(key)
-        stage_label = str(snap.get("stage") or "-")
+        raw_stage = str(snap.get("stage") or "").strip()
+        if raw_stage in TAT_STAGES:
+            stage_label = f"{TAT_STAGES.index(raw_stage) + 1}/{total_stages}"
+        else:
+            stage_label = "-"
         rem_turns = snap.get("rem_min_turns")
         rem_audio = snap.get("rem_target_audio_sec")
         turns_str = "-" if rem_turns is None else str(max(0, int(rem_turns)))
@@ -176,14 +181,14 @@ def build_stage_progress_markdown(user_key: Optional[str], lang_val: str = "en")
 
     if is_zh:
         return (
-            f"**当前 Stage:** `{stage_label}`  \n"
-            f"**还需 Min Turns:** `{turns_str}`  \n"
-            f"**还需 Audio:** `{audio_str}秒`"
+            f"**当前聊天测试阶段:** `{stage_label}`  \n"
+            f"**还需最少轮次:** `{turns_str} 轮`  \n"
+            f"**还需音频时长:** `{audio_str} 秒`"
         )
     return (
-        f"**Current Stage:** `{stage_label}`  \n"
+        f"**Current Test Stage:** `{stage_label}`  \n"
         f"**Remaining Min Turns:** `{turns_str}`  \n"
-        f"**Remaining Audio:** `{audio_str}s`"
+        f"**Remaining Audio:** `{audio_str} s`"
     )
 
 

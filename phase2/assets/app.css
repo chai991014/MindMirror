@@ -206,20 +206,30 @@ button[data-variant="stop"] {
   width: 100%;
   margin: 0 auto;
   border-collapse: collapse;
-  font-size: 0.78rem;
-  line-height: 1.25;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 #ocean-scores-bar th,
 #ocean-scores-bar td {
   padding: 3px 6px;
   text-align: center;
-  font-size: 0.78rem;
-  line-height: 1.25;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 #ocean-scores-bar th:first-child,
 #ocean-scores-bar td:first-child {
   width: 34%;
   white-space: nowrap;
+}
+
+#stage-progress-bar,
+#stage-progress-bar .prose,
+#stage-progress-bar .md {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }

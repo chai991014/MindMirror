@@ -153,7 +153,7 @@ def _build_init_client_js() -> str:
       ).join("");
       return (
         `<div style="overflow-x:auto;">` +
-        `<table style="width:100%;margin:0 auto;border-collapse:collapse;font-size:0.78rem;line-height:1.25;">` +
+        `<table style="width:100%;margin:0 auto;border-collapse:collapse;">` +
         `<thead><tr>${{ths}}</tr></thead><tbody>${{trs}}</tbody></table></div>`
       );
     }}
