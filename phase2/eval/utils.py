@@ -160,7 +160,8 @@ def load_phase2_subjects(
         mirror_pred = extract_ocean_vector(preds_by_model.get("mirrornet"))
         acoustic_pred = extract_ocean_vector(preds_by_model.get("unimodal_acoustic_lgbm"))
         alpha_final = extract_ocean_vector(final_row.get("alpha_t"))
-
+        if not (np.all(np.isfinite(mirror_pred)) and np.all(np.isfinite(acoustic_pred))):
+            continue
         t_feat_vals, t_inf_vals, t_total_vals, rtf_vals = [], [], [], []
         lat_mirror_vals, lat_acoustic_vals = [], []
         stage_turns: dict[str, int] = {}

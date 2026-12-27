@@ -1,5 +1,6 @@
 import csv
 import json
+import math
 import os
 from typing import Any
 import numpy as np
@@ -28,6 +29,8 @@ MODEL_SPECS = [
     ("bottleneck_mlp", "Acoustic-Lexical Bottleneck MLP"),
     ("mirrornet", "MirrorNet (Proposed)"),
 ]
+
+ZEROING_KEYS = ("delta_y_acoustic", "delta_y_linguistic", "delta_mae", "delta_alpha_t")
 
 
 def safe_pearson(y_true: np.ndarray, y_pred: np.ndarray) -> float:
@@ -63,6 +66,7 @@ def evaluate_split(preds: np.ndarray, targets: np.ndarray, ocean_cols: list[str]
     overall = {
         "mse": float(np.mean([per_trait[t]["mse"] for t in ocean_cols])),
         "mae": float(np.mean([per_trait[t]["mae"] for t in ocean_cols])),
+        "signed_bias": float(np.mean(preds - targets)),
         "1_minus_mae": float(np.mean([per_trait[t]["1_minus_mae"] for t in ocean_cols])),
         "r2": float(np.mean([per_trait[t]["r2"] for t in ocean_cols])),
         "pearson_r": float(np.mean([per_trait[t]["pearson_r"] for t in ocean_cols])),
@@ -73,12 +77,54 @@ def evaluate_split(preds: np.ndarray, targets: np.ndarray, ocean_cols: list[str]
     return {"overall": overall, "per_trait": per_trait}
 
 
+def _strict_mean_trait_dict(payload: dict[str, Any], keys: tuple[str, ...], source_name: str) -> dict[str, float]:
+    summary: dict[str, float] = {}
+    for key in keys:
+        vals: list[float] = []
+        for t in OCEAN_COLS:
+            row = payload.get(t)
+            if not isinstance(row, dict) or key not in row or row[key] is None:
+                raise ValueError(f"Missing '{key}' for trait '{t}' in {source_name}")
+            val = float(row[key])
+            if not math.isfinite(val):
+                raise ValueError(f"Non-finite '{key}' for trait '{t}' in {source_name}: {val}")
+            vals.append(val)
+        summary[key] = float(np.mean(vals))
+    return summary
+
+
+def _extract_mirrornet_forward_xai(meta: dict[str, Any]) -> dict[str, Any] | None:
+    payload = meta.get("forward_xai_test")
+    if not isinstance(payload, dict) or not payload:
+        return None
+    out = {t: payload[t] for t in OCEAN_COLS if isinstance(payload.get(t), dict)}
+    if len(out) != len(OCEAN_COLS):
+        return None
+    out["overall"] = (
+        dict(payload["overall"])
+        if isinstance(payload.get("overall"), dict)
+        else _strict_mean_trait_dict(
+            out,
+            ("mean_alpha_t", "acoustic_share_pct", "linguistic_share_pct"),
+            "forward_xai_test",
+        )
+    )
+    return out
+
+
 def _extract_mirrornet_zeroing_xai(meta: dict[str, Any]) -> dict[str, Any] | None:
-    for key in ("zeroing_xai_test", "mirrornet_zeroing_xai_test", "zeroing_xai"):
-        payload = meta.get(key)
-        if isinstance(payload, dict) and payload:
-            return payload
-    return None
+    payload = meta.get("zeroing_xai_test")
+    if not isinstance(payload, dict) or not payload:
+        return None
+    out = {t: payload[t] for t in OCEAN_COLS if isinstance(payload.get(t), dict)}
+    if len(out) != len(OCEAN_COLS):
+        return None
+    out["overall"] = (
+        dict(payload["overall"])
+        if isinstance(payload.get("overall"), dict)
+        else _strict_mean_trait_dict(out, ZEROING_KEYS, "zeroing_xai_test")
+    )
+    return out
 
 
 def run():
@@ -145,7 +191,7 @@ def run():
 
     print("\n--- TEST SET SUMMARY (MEAN ACROSS 5 OCEAN TRAITS) ---")
     header = (
-        f"{'Model':<46} | {'MSE':>8} | {'MAE':>8} | {'1-MAE':>8} | "
+        f"{'Model':<46} | {'MSE':>8} | {'MAE':>8} | {'Bias':>9} | {'1-MAE':>8} | "
         f"{'R2':>8} | {'r':>8} | {'PredStd':>8} | {'StdRatio':>9}"
     )
     print(header)
@@ -157,8 +203,8 @@ def run():
         ov_v = item["val"]["overall"]
         print(
             f"{item['display_name']:<46} | {ov_t['mse']:8.5f} | {ov_t['mae']:8.5f} | "
-            f"{ov_t['1_minus_mae']:8.5f} | {ov_t['r2']:8.4f} | {ov_t['pearson_r']:8.4f} | "
-            f"{ov_t['pred_std']:8.5f} | {ov_t['std_ratio']:9.3f}"
+            f"{ov_t['signed_bias']:+9.5f} | {ov_t['1_minus_mae']:8.5f} | {ov_t['r2']:8.4f} | "
+            f"{ov_t['pearson_r']:8.4f} | {ov_t['pred_std']:8.5f} | {ov_t['std_ratio']:9.3f}"
         )
         summary_rows.append(
             {
@@ -166,11 +212,13 @@ def run():
                 "display_name": item["display_name"],
                 "val_mse": ov_v["mse"],
                 "val_mae": ov_v["mae"],
+                "val_signed_bias": ov_v["signed_bias"],
                 "val_1_minus_mae": ov_v["1_minus_mae"],
                 "val_r2": ov_v["r2"],
                 "val_pearson_r": ov_v["pearson_r"],
                 "test_mse": ov_t["mse"],
                 "test_mae": ov_t["mae"],
+                "test_signed_bias": ov_t["signed_bias"],
                 "test_1_minus_mae": ov_t["1_minus_mae"],
                 "test_r2": ov_t["r2"],
                 "test_pearson_r": ov_t["pearson_r"],
@@ -180,26 +228,46 @@ def run():
             }
         )
 
-    print("\n--- TEST SET PER-TRAIT MSE & PEARSON r ---")
-    for item in loaded_models:
-        pt = item["test"]["per_trait"]
-        parts = [f"{t[:3].upper()}: MSE={pt[t]['mse']:.5f} (r={pt[t]['pearson_r']:.3f})" for t in OCEAN_COLS]
-        print(f"  {item['display_name']:<44} -> " + " | ".join(parts))
-
     mn_item = next((m for m in loaded_models if m["model_key"] == "mirrornet"), None)
+    forward_xai = _extract_mirrornet_forward_xai(mn_item["meta"]) if mn_item else None
+    if forward_xai:
+        print("\n--- MIRRORNET FORWARD XAI ATTRIBUTION (TEST SET, alpha_t x norm) ---")
+        for trait in OCEAN_COLS:
+            xai_t = forward_xai.get(trait, {})
+            print(
+                f"  {trait:<18} | mean_alpha_t: {xai_t.get('mean_alpha_t', float('nan')):.4f} | "
+                f"Acoustic Share: {xai_t.get('acoustic_share_pct', float('nan')):5.1f}% | "
+                f"Linguistic Share: {xai_t.get('linguistic_share_pct', float('nan')):5.1f}%"
+            )
+        ov_f = forward_xai["overall"]
+        print("-" * 78)
+        print(
+            f"  {'mean (5-trait)':<18} | mean_alpha_t: {ov_f['mean_alpha_t']:.4f} | "
+            f"Acoustic Share: {ov_f['acoustic_share_pct']:5.1f}% | "
+            f"Linguistic Share: {ov_f['linguistic_share_pct']:5.1f}%"
+        )
+
     zeroing_xai = _extract_mirrornet_zeroing_xai(mn_item["meta"]) if mn_item else None
     if zeroing_xai:
         print("\n--- MIRRORNET ZEROING PERTURBATION XAI (TEST SET, clip=[0.0, 1.0]) ---")
         for trait in OCEAN_COLS:
-            row = zeroing_xai.get(trait, {})
+            row = zeroing_xai[trait]
             print(
-                f"  {trait:<18} | d_y_A: {row.get('delta_y_acoustic', float('nan')):+.5f} | "
-                f"d_y_L: {row.get('delta_y_linguistic', float('nan')):+.5f} | "
-                f"d_MAE: {row.get('delta_mae', float('nan')):+.5f} | "
-                f"d_alpha_t: {row.get('delta_alpha_t', float('nan')):+.5f}"
+                f"  {trait:<18} | d_y_A: {row['delta_y_acoustic']:+.5f} | "
+                f"d_y_L: {row['delta_y_linguistic']:+.5f} | "
+                f"d_MAE: {row['delta_mae']:+.5f} | "
+                f"d_alpha_t: {row['delta_alpha_t']:+.5f}"
             )
+        ov_z = zeroing_xai["overall"]
+        print("-" * 92)
+        print(
+            f"  {'mean (5-trait)':<18} | d_y_A: {ov_z['delta_y_acoustic']:+.5f} | "
+            f"d_y_L: {ov_z['delta_y_linguistic']:+.5f} | "
+            f"d_MAE: {ov_z['delta_mae']:+.5f} | "
+            f"d_alpha_t: {ov_z['delta_alpha_t']:+.5f}"
+        )
     else:
-        print("\n[INFO] MirrorNet zeroing perturbation XAI anchor not found in meta_mirrornet.json (clip=[0.0, 1.0]).")
+        print("\n[INFO] MirrorNet zeroing perturbation XAI anchor not found or incomplete in meta_mirrornet.json.")
 
     summary_csv_path = os.path.join(eval_dir, "phase1_summary_metrics.csv")
     with open(summary_csv_path, "w", newline="", encoding="utf-8") as f:
@@ -236,10 +304,10 @@ def run():
             "test": item["test"],
         }
         if item["model_key"] == "mirrornet":
+            if forward_xai is not None:
+                entry["forward_xai_test"] = forward_xai
             if zeroing_xai is not None:
                 entry["zeroing_xai_test"] = zeroing_xai
-            if "signed_bias" in item["meta"]:
-                entry["signed_bias"] = item["meta"]["signed_bias"]
         serializable_results[item["model_key"]] = entry
 
     with open(full_json_path, "w", encoding="utf-8") as f:

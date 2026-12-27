@@ -1,14 +1,15 @@
+import hashlib
+import json
 import os
+import random
 import sys
 from datetime import datetime
-import json
-import random
 from typing import Any
 
 import joblib
 import numpy as np
-import torch
 from sklearn.preprocessing import StandardScaler
+import torch
 
 OCEAN_COLS: list[str] = [
     "openness",
@@ -57,6 +58,14 @@ def set_seed(seed: int = 42) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
+def _file_sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _select_ocean_targets(payload: dict[str, Any]) -> np.ndarray:
     """Extracts target matrix of shape (N, 5) in OCEAN_COLS order, excluding 'interview'."""
     targets = payload["targets"]
@@ -68,13 +77,18 @@ def _select_ocean_targets(payload: dict[str, Any]) -> np.ndarray:
     raw_cols = payload.get("target_cols")
     if raw_cols is not None:
         col_list = list(raw_cols)
+        missing = [c for c in OCEAN_COLS if c not in col_list]
+        if missing:
+            raise ValueError(f"Missing required target columns: {missing}")
         indices = [col_list.index(c) for c in OCEAN_COLS]
         return targets_np[:, indices]
 
-    if targets_np.ndim == 2 and targets_np.shape[1] >= 5:
-        return targets_np[:, :5]
+    if targets_np.ndim == 2 and targets_np.shape[1] == len(OCEAN_COLS):
+        return targets_np
 
-    raise ValueError(f"Unexpected targets shape: {targets_np.shape}")
+    raise ValueError(
+        f"Ambiguous targets shape {targets_np.shape} without explicit target_cols matching OCEAN_COLS."
+    )
 
 
 def _to_float32_array(x: Any) -> np.ndarray:
@@ -115,6 +129,7 @@ def load_phase1_data(
 
     acoustic_scaler: StandardScaler | None = None
     scaler_path: str | None = None
+    scaler_sha256: str | None = None
     if scale_acoustic:
         acoustic_scaler = StandardScaler()
         train_scaled = acoustic_scaler.fit_transform(splits_data["train"]["u_A"])
@@ -131,6 +146,7 @@ def load_phase1_data(
         os.makedirs(ckpt_dir, exist_ok=True)
         scaler_path = os.path.join(ckpt_dir, "acoustic_scaler.joblib")
         joblib.dump(acoustic_scaler, scaler_path)
+        scaler_sha256 = _file_sha256(scaler_path)
 
     if normalize_lexical:
         for split_name in ["train", "val", "test"]:
@@ -143,6 +159,7 @@ def load_phase1_data(
         "ocean_cols": OCEAN_COLS,
         "acoustic_scaler": acoustic_scaler,
         "scaler_path": scaler_path,
+        "scaler_sha256": scaler_sha256,
         "output_dir": output_dir,
     }
 
