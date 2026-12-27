@@ -105,26 +105,44 @@ def _load_latest_pred_ocean(user_key: str) -> tuple[Optional[dict], Optional[dic
     return latest_mirror, latest_lgbm
 
 
+def _ocean_row_cells(scores: Optional[dict]) -> list[str]:
+    if not isinstance(scores, dict) or not scores:
+        return ["-"] * len(OCEAN_COLS)
+    cells: list[str] = []
+    for trait in OCEAN_COLS:
+        val = scores.get(trait)
+        if val is None:
+            cells.append("-")
+        else:
+            try:
+                cells.append(f"{float(val):.2f}")
+            except (TypeError, ValueError):
+                cells.append("-")
+    return cells
+
+
 def build_ocean_scores_markdown(user_key: Optional[str], lang_val: str = "en") -> str:
     key = normalize_user_key(user_key)
     q_state = load_questionnaire_state(key) if key else None
     bfi_map = get_ocean_display_map(q_state)
-    bfi_str = _format_ocean_compact(bfi_map)
-
     mirror_pred, lgbm_pred = _load_latest_pred_ocean(key)
-    mirror_str = _format_ocean_compact(mirror_pred)
-    lgbm_str = _format_ocean_compact(lgbm_pred)
 
-    if str(lang_val or "").strip().lower().startswith("zh"):
-        return (
-            f"**BFI-44 OCEAN score:** {bfi_str}  \n"
-            f"**模型预测 (MirrorNet):** {mirror_str}  \n"
-            f"**模型预测 (Acoustic LGBM):** {lgbm_str}"
-        )
+    bfi_cells = _ocean_row_cells(bfi_map)
+    mirror_cells = _ocean_row_cells(mirror_pred)
+    lgbm_cells = _ocean_row_cells(lgbm_pred)
+
+    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    hdr_source = "来源" if is_zh else "Source"
+    lbl_bfi = "BFI-44"
+    lbl_mirror = "MirrorNet"
+    lbl_lgbm = "Acoustic LGBM"
+
     return (
-        f"**BFI-44 OCEAN score:** {bfi_str}  \n"
-        f"**Model Pred (MirrorNet):** {mirror_str}  \n"
-        f"**Model Pred (Acoustic LGBM):** {lgbm_str}"
+        f"| {hdr_source} | O | C | E | A | N |\n"
+        f"| :--- | :---: | :---: | :---: | :---: | :---: |\n"
+        f"| {lbl_bfi} | " + " | ".join(bfi_cells) + " |\n"
+        f"| {lbl_mirror} | " + " | ".join(mirror_cells) + " |\n"
+        f"| {lbl_lgbm} | " + " | ".join(lgbm_cells) + " |"
     )
 
 
@@ -246,68 +264,36 @@ def sync_transcript(
     session_id: Optional[str],
     current_messages: Optional[list[dict]],
     main_ui_visible: bool,
-    current_wave_html: Optional[str] = None,
     lang_val: Optional[str] = "en",
-    last_ocean_md: Optional[str] = None,
-    last_stage_md: Optional[str] = None,
 ):
-    idle_wave_html = _render_speaking_wave_html(False, 0.0)
-    skip_11 = (
+    skip_6 = (
         gr.skip(),
         (last_count if isinstance(last_count, int) else 0),
         gr.skip(),
         gr.skip(),
         gr.skip(),
         gr.skip(),
-        gr.skip(),
-        gr.skip(),
-        gr.skip(),
-        gr.skip(),
-        gr.skip(),
     )
     if not main_ui_visible:
-        return skip_11
+        return skip_6
 
     prev_count = last_count if isinstance(last_count, int) else 0
     raw_sid = session_id() if callable(session_id) else session_id
     sid = str(raw_sid or "").strip()
     if not sid:
-        return skip_11
+        return skip_6
 
-    _sync_t0 = time.monotonic()
     key = normalize_user_key(locked_key)
-
-    next_ocean_md = build_ocean_scores_markdown(key, lang_val or "en") if key else ""
-    if key and next_ocean_md != (last_ocean_md or ""):
-        ocean_md_out, last_ocean_out = next_ocean_md, next_ocean_md
-    else:
-        ocean_md_out, last_ocean_out = gr.skip(), gr.skip()
-
-    next_stage_md = build_stage_progress_markdown(key, lang_val or "en") if key else ""
-    if key and next_stage_md != (last_stage_md or ""):
-        stage_md_out, last_stage_out = next_stage_md, next_stage_md
-    else:
-        stage_md_out, last_stage_out = gr.skip(), gr.skip()
-
     if key and get_user_status(key) == "completed":
         ACTIVE_KEY_LEASES.pop(key, None)
         reason_text = (
-            f"Session `{sid}` for key **`{key}`** has been completed. "
-            f"Return to the start screen and enter your key to view OCEAN predictions.\n\n"
-            f"密钥 **`{key}`** 的会话（`{sid}`）已完成；返回起始页后重新输入密钥可查看预测结果。"
+            f"Session `{sid}` for key **`{key}`** has been completed.\n\n"
+            f"密钥 **`{key}`** 的会话（`{sid}`）已完成。"
         )
         return (
-            gr.skip(),
-            prev_count,
+            gr.skip(), prev_count,
             f"Session {sid} for key '{key}' is no longer active.",
-            gr.update(visible=False),
-            gr.update(visible=True),
-            reason_text,
-            idle_wave_html,
-            ocean_md_out,
-            last_ocean_out,
-            stage_md_out,
-            last_stage_out,
+            gr.update(visible=False), gr.update(visible=True), reason_text,
         )
 
     now_ts = time.monotonic()
@@ -316,50 +302,26 @@ def sync_transcript(
     if not isinstance(lease_info, dict):
         clear_conversation_lease(key, sid)
         reason_text = (
-            f"Session `{sid}` for key **`{key}`** expired due to inactivity. "
-            "Click **Return to Start Screen** below, then re-enter your key to resume chat.\n\n"
-            f"密钥 **`{key}`** 的会话（`{sid}`）因长时间无操作已过期。 "
-            "请点击下方 **Return to Start Screen** 返回起始页，再输入同一密钥继续测试。"
+            f"Session `{sid}` for key **`{key}`** expired due to inactivity.\n\n"
+            f"密钥 **`{key}`** 的会话（`{sid}`）因长时间无操作已过期。"
         )
         return (
-            gr.skip(),
-            prev_count,
+            gr.skip(), prev_count,
             f"Session {sid} for key '{key}' has expired.",
-            gr.update(visible=False),
-            gr.update(visible=True),
-            reason_text,
-            idle_wave_html,
-            ocean_md_out,
-            last_ocean_out,
-            stage_md_out,
-            last_stage_out,
+            gr.update(visible=False), gr.update(visible=True), reason_text,
         )
 
     active_sid = str(lease_info.get("session_id") or "").strip()
     if active_sid and active_sid != sid:
         reason_text = (
-            f"Session `{sid}` for key **`{key}`** was replaced by a newer session (`{active_sid}`). "
-            "Click **Return to Start Screen** below, then re-enter your key to resume chat.\n\n"
-            f"密钥 **`{key}`** 的会话（`{sid}`）已被新会话（`{active_sid}`）替换。 "
-            "请点击下方 **Return to Start Screen** 返回起始页，再输入同一密钥继续测试。"
+            f"Session `{sid}` for key **`{key}`** was replaced by `{active_sid}`.\n\n"
+            f"密钥 **`{key}`** 的会话（`{sid}`）已被新会话（`{active_sid}`）替换。"
         )
         return (
-            gr.skip(),
-            prev_count,
+            gr.skip(), prev_count,
             f"Session {sid} for key '{key}' is no longer active.",
-            gr.update(visible=False),
-            gr.update(visible=True),
-            reason_text,
-            idle_wave_html,
-            ocean_md_out,
-            last_ocean_out,
-            stage_md_out,
-            last_stage_out,
+            gr.update(visible=False), gr.update(visible=True), reason_text,
         )
-
-    is_speaking, rms_level = get_active_user_voice_state(key, sid)
-    wave_html = _render_speaking_wave_html(is_speaking, rms_level)
-    wave_out = gr.skip() if current_wave_html == wave_html else wave_html
 
     history = get_or_load_key_history(key)
     raw_draft_user, raw_draft_bot, awaiting_greeting = get_active_draft_transcript(key, sid)
@@ -375,19 +337,7 @@ def sync_transcript(
         messages.append({"role": "assistant", "content": f"{draft_bot} …"})
 
     if current_messages == messages and len(history) == prev_count:
-        return (
-            gr.skip(),
-            prev_count,
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            gr.skip(),
-            wave_out,
-            ocean_md_out,
-            last_ocean_out,
-            stage_md_out,
-            last_stage_out,
-        )
+        return skip_6
 
     has_draft = bool(draft_user.strip() or draft_bot.strip())
     status_text = (
@@ -395,24 +345,11 @@ def sync_transcript(
         if has_draft
         else f"User '{key}' · Session {sid} · Completed turns: {len(history)}"
     )
-
-    return (
-        messages,
-        len(history),
-        status_text,
-        gr.skip(),
-        gr.update(visible=False),
-        gr.skip(),
-        wave_out,
-        ocean_md_out,
-        last_ocean_out,
-        stage_md_out,
-        last_stage_out,
-    )
+    return (messages, len(history), status_text, gr.skip(), gr.update(visible=False), gr.skip())
 
 
 def build_conversation_panel(handler: LiveGeminiStreamHandler):
-    with gr.Column(visible=False) as main_ui:
+    with gr.Column(visible=False, elem_id="main-ui-wrap") as main_ui:
         with gr.Row(visible=False):
             status_box = gr.Textbox(
                 label="Status",

@@ -10,10 +10,12 @@ from phase2.core.dialogue_engine import LiveAudioEngine
 from phase2.core.stream_handler import LiveGeminiStreamHandler
 from phase2.services.admin_manager import (
     admin_add_user_key,
-    admin_delete_user,
+    admin_cancel_confirm,
+    admin_execute_confirmed_action,
     admin_load_key_details,
+    admin_prompt_delete_user,
+    admin_prompt_reset_key,
     admin_refresh_console,
-    admin_reset_key,
 )
 from phase2.services.session_manager import new_session_id
 from phase2.ui.admin_view import build_admin_panel
@@ -88,6 +90,160 @@ def _build_init_client_js() -> str:
     sessionStorage.setItem(key, buildId);
   }} catch (_) {{}}
 {favicon_branch}
+
+  if (window.__mmHudLoopStarted) return;
+  window.__mmHudLoopStarted = true;
+    let lastOceanKey = "", lastNoticeKey = "", lastStageKey = "", lastWaveKey = "";
+
+  function saveCtxFromDom() {{
+    try {{
+      const inputs = document.querySelectorAll('input[type="text"], textarea');
+      for (const el of inputs) {{
+        const lbl = (el.getAttribute('aria-label') || el.placeholder || '').toLowerCase();
+        const val = (el.value || '').trim();
+        if (!val) continue;
+        if (lbl.includes('key') || el.closest('#user-key-box')) {{
+          sessionStorage.setItem('mm_hud_key', val.toLowerCase());
+        }}
+        const mSid = val.match(/Session\\s+([0-9a-fA-F]{{6,16}})/);
+        if (mSid) {{
+          sessionStorage.setItem('mm_hud_sid', mSid[1].trim());
+        }}
+      }}
+
+      const statusEl = document.querySelector('#main-ui-wrap input, #main-ui-wrap textarea');
+      const st = (statusEl?.value || '').toLowerCase();
+      if (st.includes('(zh)')) {{
+        sessionStorage.setItem('mm_hud_lang', 'zh');
+      }} else if (st.includes('(en)')) {{
+        sessionStorage.setItem('mm_hud_lang', 'en');
+      }}
+
+      const langWrap = document.querySelector('#lang-select-dd');
+      if (langWrap && langWrap.offsetParent) {{
+        const selectedOpt = langWrap.querySelector('[role="option"][aria-selected="true"]');
+        const raw = (
+          selectedOpt?.textContent ||
+          langWrap.querySelector('input, select')?.value ||
+          ''
+        ).trim().toLowerCase();
+        if (raw.includes('zh') || raw.includes('中文')) {{
+          sessionStorage.setItem('mm_hud_lang', 'zh');
+        }} else if (raw === 'en' || raw.includes('english')) {{
+          sessionStorage.setItem('mm_hud_lang', 'en');
+        }}
+      }}
+    }} catch (_) {{}}
+  }}
+
+  function renderMdToHtml(md) {{
+    const raw = String(md || "").trim();
+    const lines = raw.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length >= 3 && lines[0].startsWith("|") && lines[1].includes("---")) {{
+      const parseRow = (line) => line.replace(/^\\||\\|$/g, "").split("|").map(c => c.trim());
+      const headers = parseRow(lines[0]);
+      const bodyRows = lines.slice(2).map(parseRow);
+      const ths = headers.map((h, i) =>
+        `<th style="padding:3px 6px;text-align:${{i === 0 ? "left" : "center"}};border-bottom:1px solid rgba(148,163,184,0.35);font-weight:600;white-space:nowrap;">${{h}}</th>`
+      ).join("");
+      const trs = bodyRows.map(cols =>
+        "<tr>" + cols.map((c, i) =>
+          `<td style="padding:3px 6px;text-align:${{i === 0 ? "left" : "center"}};border-bottom:1px solid rgba(148,163,184,0.18);font-variant-numeric:tabular-nums;white-space:nowrap;">${{c}}</td>`
+        ).join("") + "</tr>"
+      ).join("");
+      return (
+        `<div style="overflow-x:auto;">` +
+        `<table style="width:100%;margin:0 auto;border-collapse:collapse;font-size:0.78rem;line-height:1.25;">` +
+        `<thead><tr>${{ths}}</tr></thead><tbody>${{trs}}</tbody></table></div>`
+      );
+    }}
+    return raw
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\\*\\*(.+?)\\*\\*/g, (_, t) => "<strong>" + t + "</strong>")
+      .replace(/`([^`]+)`/g, (_, t) => t)
+      .replace(/  \\n/g, "<br>")
+      .replace(/\\n/g, "<br>");
+  }}
+
+  async function pollHud() {{
+    saveCtxFromDom();
+    const mainUi = document.querySelector('#main-ui-wrap');
+    if (!mainUi || getComputedStyle(mainUi).display === "none") return;
+
+    const key = (sessionStorage.getItem('mm_hud_key') || '').trim().toLowerCase();
+    const sid = (sessionStorage.getItem('mm_hud_sid') || '').trim();
+    const lang = (sessionStorage.getItem('mm_hud_lang') || 'en').trim().toLowerCase();
+    if (!key) return;
+
+    try {{
+      const url = "/api/live-hud?key=" + encodeURIComponent(key) +
+        "&sid=" + encodeURIComponent(sid) +
+        "&lang=" + encodeURIComponent(lang);
+      const r = await fetch(url, {{ cache: "no-store" }});
+      if (!r.ok) return;
+      const d = await r.json();
+
+      const oBar = document.querySelector('#ocean-scores-bar');
+      const oKey = key + "|" + lang + "|" + d.scores_sig + "|" + (d.draft_sig || "") + "|" + d.ocean_md;
+      if (oBar && oKey !== lastOceanKey) {{
+        lastOceanKey = oKey;
+        const el = oBar.querySelector(".prose, .md") || oBar;
+        el.innerHTML = renderMdToHtml(d.ocean_md);
+      }}
+      
+      const nBar = document.querySelector('#ocean-notice-bar');
+      const nextNoticeHtml = d.notice_md || "";
+      const nKey = lang + "|" + nextNoticeHtml;
+      if (nBar && nextNoticeHtml && nKey !== lastNoticeKey) {{
+        const el = nBar.querySelector(".html-container") || nBar;
+        const alreadySetForLang = nBar.dataset.mmNoticeLang === lang && el.innerHTML.trim() !== "";
+        if (!alreadySetForLang && el.innerHTML.trim() !== nextNoticeHtml.trim()) {{
+          el.innerHTML = nextNoticeHtml;
+        }}
+        nBar.dataset.mmNoticeLang = lang;
+        lastNoticeKey = nKey;
+      }}
+
+      const sBar = document.querySelector('#stage-progress-bar');
+      const sKey = key + "|" + lang + "|" + d.turns_sig + "|" + (d.draft_sig || "") + "|" + d.stage_md;
+      if (sBar && sKey !== lastStageKey) {{
+        lastStageKey = sKey;
+        const el = sBar.querySelector(".prose, .md") || sBar;
+        el.innerHTML = renderMdToHtml(d.stage_md);
+      }}
+
+      const wrap = document.querySelector('#speaking-wave .mm-wave-wrap');
+      const level = !d.speaking ? 0 : Math.max(1, Math.min(4, Math.floor((d.rms_pct / 100) * 4) + 1));
+      const wKey = d.speaking + "|" + level + "|" + d.rms_pct;
+      if (wrap && wKey !== lastWaveKey) {{
+        lastWaveKey = wKey;
+        wrap.className = "mm-wave-wrap " + (d.speaking ? ("is-speaking level-" + level) : "is-idle level-0");
+        wrap.dataset.level = String(level);
+        const lbl = wrap.querySelector(".mm-wave-label");
+        if (lbl) lbl.textContent = d.speaking ? ("Speaking · RMS " + d.rms_pct + "%") : "Ready";
+      }}
+    }} catch (_) {{}}
+  }}
+
+  document.addEventListener("input", saveCtxFromDom, true);
+  document.addEventListener("change", saveCtxFromDom, true);
+  document.addEventListener("click", () => {{
+    saveCtxFromDom();
+    setTimeout(pollHud, 200);
+  }}, true);
+  
+  const mainUiEl = document.querySelector('#main-ui-wrap');
+  if (mainUiEl) {{
+    const obs = new MutationObserver(() => {{
+      if (getComputedStyle(mainUiEl).display !== "none") {{
+        pollHud();
+      }}
+    }});
+    obs.observe(mainUiEl, {{ attributes: true, attributeFilter: ["style", "class"] }});
+  }}
+  setInterval(pollHud, 1000);
 }}
 """
 
@@ -131,9 +287,6 @@ def build_ui(
         quest = build_questionnaire_panel()
         profile = build_profile_panel()
         conv = build_conversation_panel(handler)
-        last_ocean_md_state = gr.State("")
-        last_stage_md_state = gr.State("")
-
         q_boxes = quest["q_boxes"]
 
         admin["admin_add_key_btn"].click(
@@ -177,22 +330,47 @@ def build_ui(
         )
 
         admin["admin_reset_key_btn"].click(
-            fn=admin_reset_key,
+            fn=admin_prompt_reset_key,
             inputs=[admin["admin_target_key_dd"]],
             outputs=[
-                admin["admin_users_table"],
-                admin["admin_target_key_dd"],
-                admin["admin_status_md"],
-                admin["admin_profile_md"],
-                admin["admin_q_md"],
-                admin["admin_hist_md"],
+                admin["admin_confirm_row"],
+                admin["admin_confirm_md"],
+                admin["admin_pending_action_state"],
+                admin["admin_pending_key_state"],
             ],
             queue=False,
         )
 
         admin["admin_delete_key_btn"].click(
-            fn=admin_delete_user,
+            fn=admin_prompt_delete_user,
             inputs=[admin["admin_target_key_dd"]],
+            outputs=[
+                admin["admin_confirm_row"],
+                admin["admin_confirm_md"],
+                admin["admin_pending_action_state"],
+                admin["admin_pending_key_state"],
+            ],
+            queue=False,
+        )
+
+        admin["admin_confirm_no_btn"].click(
+            fn=admin_cancel_confirm,
+            inputs=None,
+            outputs=[
+                admin["admin_confirm_row"],
+                admin["admin_confirm_md"],
+                admin["admin_pending_action_state"],
+                admin["admin_pending_key_state"],
+            ],
+            queue=False,
+        )
+
+        admin["admin_confirm_yes_btn"].click(
+            fn=admin_execute_confirmed_action,
+            inputs=[
+                admin["admin_pending_action_state"],
+                admin["admin_pending_key_state"],
+            ],
             outputs=[
                 admin["admin_users_table"],
                 admin["admin_target_key_dd"],
@@ -200,6 +378,10 @@ def build_ui(
                 admin["admin_profile_md"],
                 admin["admin_q_md"],
                 admin["admin_hist_md"],
+                admin["admin_confirm_row"],
+                admin["admin_confirm_md"],
+                admin["admin_pending_action_state"],
+                admin["admin_pending_key_state"],
             ],
             queue=False,
         )
@@ -515,6 +697,7 @@ def build_ui(
                 session_id_state,
                 rendered_count_state,
                 main_ui_visible_state,
+                voice_state,
             ],
             queue=False,
         )
@@ -528,10 +711,7 @@ def build_ui(
                 session_id_state,
                 conv["chatbot"],
                 main_ui_visible_state,
-                conv["speaking_wave"],
                 auth["lang_select_dd"],
-                last_ocean_md_state,
-                last_stage_md_state,
             ],
             outputs=[
                 conv["chatbot"],
@@ -540,11 +720,6 @@ def build_ui(
                 conv["main_ui"],
                 auth["expired_panel"],
                 auth["expired_msg_box"],
-                conv["speaking_wave"],
-                conv["ocean_scores_md"],
-                last_ocean_md_state,
-                conv["stage_progress_md"],
-                last_stage_md_state,
             ],
             queue=False,
         )
