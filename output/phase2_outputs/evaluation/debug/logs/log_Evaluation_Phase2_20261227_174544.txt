@@ -1,0 +1,43 @@
+=========================================================
+ PHASE 2 EVALUATION | MirrorNet (pooled, all, N=5) 
+=========================================================
+Trait              |      MAE |     Bias |        r | StdRatio
+---------------------------------------------------------
+openness           |   0.1735 |  -0.1735 |  -0.7456 |   0.4632
+conscientiousness  |   0.2127 |  -0.2127 |   0.8248 |   0.7704
+extraversion       |   0.2867 |  -0.2867 |  -0.6557 |   0.2055
+agreeableness      |   0.2165 |  -0.2165 |  -0.8287 |   3.3175
+neuroticism        |   0.2899 |  -0.2899 |   0.6346 |   1.5364
+---------------------------------------------------------
+mean (5-trait)     |   0.2358 |  -0.2358 |  -0.1541 |   1.2586
+=========================================================
+ PHASE 2 EVALUATION | Unimodal Acoustic (LightGBM) (pooled, all, N=5) 
+=========================================================
+Trait              |      MAE |     Bias |        r | StdRatio
+---------------------------------------------------------
+openness           |   0.1702 |  -0.1702 |  -0.6932 |   0.2432
+conscientiousness  |   0.1355 |  -0.1355 |   0.9334 |   0.9129
+extraversion       |   0.2616 |  -0.2616 |   0.2249 |   0.3458
+agreeableness      |   0.1632 |  -0.1632 |  -0.6385 |   2.5373
+neuroticism        |   0.2919 |  -0.2919 |   0.7883 |   0.8390
+---------------------------------------------------------
+mean (5-trait)     |   0.2045 |  -0.2045 |   0.1230 |   0.9756
+
+--- MIRRORNET FORWARD XAI ATTRIBUTION (PHASE 2, alpha_t x norm) ---
+  openness           | mean_alpha_t: 0.3808 | Acoustic Share:  51.1% | Linguistic Share:  48.9%
+  conscientiousness  | mean_alpha_t: 0.3333 | Acoustic Share:  46.5% | Linguistic Share:  53.5%
+  extraversion       | mean_alpha_t: 0.3222 | Acoustic Share:  45.3% | Linguistic Share:  54.7%
+  agreeableness      | mean_alpha_t: 0.3390 | Acoustic Share:  47.1% | Linguistic Share:  52.9%
+  neuroticism        | mean_alpha_t: 0.3482 | Acoustic Share:  48.1% | Linguistic Share:  51.9%
+------------------------------------------------------------------------------
+  mean (5-trait)     | mean_alpha_t: 0.3447 | Acoustic Share:  47.6% | Linguistic Share:  52.4%
+
+--- SHARED DUAL-MODEL RUNTIME & CUMULATIVE RTF SUMMARY ---
+  t_feat_ms               : mean=212.23745695364238, median=156.623, p95=490.004
+  t_inf_ms_dual_model     : mean=4.853172185430464, median=3.825, p95=5.2775
+  t_total_ms_dual_model   : mean=217.0906291390729, median=160.355, p95=493.6895
+  rtf_cumulative          : mean=0.0018680163717368242, median=0.0006513559597271842, p95=0.007109805966767123
+  lat_mirrornet_ms        : {'n': 151, 'mean': 2.2341986754966885, 'median': 1.324, 'p95': 2.6845}
+  lat_acoustic_lgbm_ms    : {'n': 151, 'mean': 2.4869006622516556, 'median': 2.337, 'p95': 2.569}
+
+[✓] Saved dual-model Phase 2 artifacts to: C:\Users\chai9\Desktop\MindMirror\output\phase2_outputs\evaluation\debug

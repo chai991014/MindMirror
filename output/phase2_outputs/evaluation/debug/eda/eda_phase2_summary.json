@@ -1,0 +1,29 @@
+{
+  "filter_mode": "include",
+  "user_keys": [
+    "abcde",
+    "cjy",
+    "jy",
+    "stephanie",
+    "test"
+  ],
+  "n_subjects": 5,
+  "n_user_turns": 155,
+  "audio_quality_flag_counts": {
+    "ok": 121,
+    "unusually_long": 32,
+    "unknown": 2
+  },
+  "snr_db": {
+    "median": 56.39815747419205,
+    "p10": 37.034294304248796,
+    "pct_below_15db": 0.0
+  },
+  "silence_ratio_pct": {
+    "median": 49.852796859666334,
+    "p90": 83.33807289229692,
+    "pct_above_50": 49.673202614379086
+  },
+  "max_clip_ratio_pct": 0.052816901408450696,
+  "denoise_decision_hint": "keep_raw_primary_or_light_check_only"
+}
