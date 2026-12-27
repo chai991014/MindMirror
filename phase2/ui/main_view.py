@@ -106,6 +106,7 @@ def build_ui(
         profile = build_profile_panel()
         conv = build_conversation_panel(handler)
         last_ocean_md_state = gr.State("")
+        last_stage_md_state = gr.State("")
 
         q_boxes = quest["q_boxes"]
 
@@ -257,8 +258,6 @@ def build_ui(
             fn=continue_with_key,
             inputs=[auth["user_key_box"]],
             outputs=[
-                conv["lang_dd"],
-                conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 consent["consent_panel"],
@@ -274,7 +273,6 @@ def build_ui(
                 conv["chatbot"],
                 rendered_count_state,
                 session_id_state,
-                conv["expiry_countdown_box"],
                 main_ui_visible_state,
                 *q_boxes,
                 admin["admin_users_table"],
@@ -297,8 +295,6 @@ def build_ui(
             fn=select_language_for_consent,
             inputs=[auth["lang_select_dd"], auth["user_key_box"]],
             outputs=[
-                conv["lang_dd"],
-                conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 consent["consent_panel"],
@@ -334,12 +330,10 @@ def build_ui(
             fn=accept_consent_and_open_questionnaire,
             inputs=[
                 auth["user_key_box"],
-                conv["lang_dd"],
+                auth["lang_select_dd"],
                 *consent_checks,
             ],
             outputs=[
-                conv["lang_dd"],
-                conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 consent["consent_panel"],
@@ -375,17 +369,15 @@ def build_ui(
         for radio in q_boxes:
             radio.input(
                 fn=save_questionnaire_progress,
-                inputs=[auth["user_key_box"], conv["lang_dd"], *q_boxes],
+                inputs=[auth["user_key_box"], auth["lang_select_dd"], *q_boxes],
                 outputs=[quest["q_status_md"]],
                 queue=False,
             )
 
         quest["submit_q_btn"].click(
             fn=complete_questionnaire_and_continue,
-            inputs=[auth["user_key_box"], conv["lang_dd"], *q_boxes],
+            inputs=[auth["user_key_box"], auth["lang_select_dd"], *q_boxes],
             outputs=[
-                conv["lang_dd"],
-                conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 consent["consent_panel"],
@@ -400,7 +392,6 @@ def build_ui(
                 conv["chatbot"],
                 rendered_count_state,
                 session_id_state,
-                conv["expiry_countdown_box"],
                 main_ui_visible_state,
                 profile["profile_summary_md"],
                 profile["voice_panel"],
@@ -444,10 +435,8 @@ def build_ui(
 
         profile["voice_continue_btn"].click(
             fn=confirm_voice_and_enter_chat,
-            inputs=[profile["voice_radio"], auth["user_key_box"], conv["lang_dd"]],
+            inputs=[profile["voice_radio"], auth["user_key_box"], auth["lang_select_dd"]],
             outputs=[
-                conv["lang_dd"],
-                conv["locked_key_box"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 quest["questionnaire_panel"],
@@ -460,7 +449,6 @@ def build_ui(
                 session_id_state,
                 conv["status_box"],
                 auth["init_error_box"],
-                conv["expiry_countdown_box"],
                 main_ui_visible_state,
                 voice_state,
                 auth["expired_msg_box"],
@@ -471,20 +459,21 @@ def build_ui(
         main_ui_visible_state.change(
             fn=refresh_ocean_on_enter,
             inputs=[
-                conv["locked_key_box"],
-                conv["lang_dd"],
+                auth["user_key_box"],
+                auth["lang_select_dd"],
                 main_ui_visible_state,
             ],
             outputs=[
                 conv["ocean_scores_md"],
-                last_ocean_md_state,
+                conv["notice_md"],
+                conv["stage_progress_md"],
             ],
             queue=False,
         )
 
         auth["rejoin_btn"].click(
             fn=return_to_start,
-            inputs=[conv["locked_key_box"], session_id_state],
+            inputs=[auth["user_key_box"], session_id_state],
             outputs=[
                 auth["init_panel"],
                 auth["lang_panel"],
@@ -499,7 +488,6 @@ def build_ui(
                 auth["user_key_box"],
                 session_id_state,
                 rendered_count_state,
-                conv["expiry_countdown_box"],
                 main_ui_visible_state,
             ],
             queue=False,
@@ -510,13 +498,14 @@ def build_ui(
             fn=sync_transcript,
             inputs=[
                 rendered_count_state,
-                conv["locked_key_box"],
+                auth["user_key_box"],
                 session_id_state,
                 conv["chatbot"],
                 main_ui_visible_state,
                 conv["speaking_wave"],
-                conv["lang_dd"],
+                auth["lang_select_dd"],
                 last_ocean_md_state,
+                last_stage_md_state,
             ],
             outputs=[
                 conv["chatbot"],
@@ -525,10 +514,11 @@ def build_ui(
                 conv["main_ui"],
                 auth["expired_panel"],
                 auth["expired_msg_box"],
-                conv["expiry_countdown_box"],
                 conv["speaking_wave"],
                 conv["ocean_scores_md"],
                 last_ocean_md_state,
+                conv["stage_progress_md"],
+                last_stage_md_state,
             ],
             queue=False,
         )
@@ -537,8 +527,8 @@ def build_ui(
             fn=handler,
             inputs=[
                 conv["webrtc"],
-                conv["lang_dd"],
-                conv["locked_key_box"],
+                auth["lang_select_dd"],
+                auth["user_key_box"],
                 session_id_state,
                 voice_state,
             ],
