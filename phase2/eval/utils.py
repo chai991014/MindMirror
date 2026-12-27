@@ -52,11 +52,6 @@ def setup_logger(output_dir: str | Path, file_name: str) -> str:
     return str(log_file_path)
 
 
-def to_float32_array(x: Any) -> np.ndarray:
-    arr = np.asarray(x, dtype=np.float32)
-    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
-
-
 def read_json(path: str | Path) -> dict[str, Any]:
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)

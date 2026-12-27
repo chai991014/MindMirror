@@ -35,7 +35,6 @@ CONFIG: dict[str, Any] = {
         ("mirrornet", "pred_mirrornet", "MirrorNet"),
         ("unimodal_acoustic_lgbm", "pred_acoustic_lgbm", "Unimodal Acoustic (LightGBM)"),
     ],
-    "bfi44_alpha": None,
 }
 
 
@@ -82,32 +81,6 @@ def compute_5x5_matrix(preds: np.ndarray, targets: np.ndarray) -> pd.DataFrame:
     )
 
 
-def compute_guarded_r_dis(
-    preds: np.ndarray,
-    targets: np.ndarray,
-    bfi44_alpha: dict[str, float] | None,
-) -> dict[str, float | None]:
-    out: dict[str, float | None] = {t: None for t in OCEAN_COLS}
-    if preds.shape[0] < 10 or not bfi44_alpha:
-        return out
-    for idx, trait in enumerate(OCEAN_COLS):
-        r_xy = safe_pearson(preds[:, idx], targets[:, idx])
-        r_yy = bfi44_alpha.get(trait)
-        even = preds[0::2, idx]
-        odd = preds[1::2, idx]
-        m = min(len(even), len(odd))
-        r_xx = safe_pearson(even[:m], odd[:m]) if m >= 2 else float("nan")
-        if (
-            np.isfinite(r_xy)
-            and np.isfinite(r_xx)
-            and r_xx > 0.05
-            and r_yy is not None
-            and r_yy > 0.0
-        ):
-            out[trait] = float(r_xy / np.sqrt(r_xx * r_yy))
-    return out
-
-
 def summarize_latency(values: list[float]) -> dict[str, float | None]:
     if not values:
         return {"n": 0, "mean": None, "median": None, "p95": None}
@@ -120,22 +93,12 @@ def summarize_latency(values: list[float]) -> dict[str, float | None]:
     }
 
 
-def _normalize_lang(raw_lang: Any) -> str:
-    lang = str(raw_lang or "").strip().lower()
-    if lang.startswith("en"):
-        return "en"
-    if lang.startswith("zh") or "cn" in lang:
-        return "zh"
-    return lang or "unknown"
-
-
 def _evaluate_model_rows(
     cohort_subjects: list[dict[str, Any]],
     models: list[tuple[str, str, str]],
     cohort_scope: str,
     language_tag: str,
     out_dir: Any,
-    bfi44_alpha: dict[str, float] | None,
     save_5x5_prefix: str | None = None,
     print_table: bool = True,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -146,7 +109,6 @@ def _evaluate_model_rows(
     for model_key, pred_field, display_name in models:
         y_pred = np.stack([s[pred_field] for s in cohort_subjects], axis=0)
         trait_metrics = compute_trait_metrics(y_pred, y_true)
-        guarded_r_dis = compute_guarded_r_dis(y_pred, y_true, bfi44_alpha)
 
         if print_table:
             print("=" * 57)
@@ -171,7 +133,6 @@ def _evaluate_model_rows(
                     "display_name": display_name,
                     "trait": trait,
                     **m,
-                    "guarded_r_dis": guarded_r_dis[trait],
                 }
             )
 
@@ -221,7 +182,6 @@ def _evaluate_model_rows(
                 "pred_std": float("nan"),
                 "targ_std": float("nan"),
                 "std_ratio": mean_sr,
-                "guarded_r_dis": None,
             }
         )
 
@@ -247,31 +207,9 @@ def run() -> None:
         cohort_scope="pooled",
         language_tag="all",
         out_dir=out_dir,
-        bfi44_alpha=CONFIG["bfi44_alpha"],
         save_5x5_prefix="phase2_5x5_corr",
         print_table=True,
     )
-
-    by_lang_rows: list[dict[str, Any]] = []
-    by_lang_summaries: dict[str, Any] = {}
-    lang_groups: dict[str, list[dict[str, Any]]] = {}
-    for s in subjects:
-        lang_groups.setdefault(_normalize_lang(s.get("language")), []).append(s)
-
-    for lang in sorted(lang_groups.keys()):
-        grp = lang_groups[lang]
-        grp_rows, grp_summary = _evaluate_model_rows(
-            cohort_subjects=grp,
-            models=CONFIG["models"],
-            cohort_scope="by_language",
-            language_tag=lang,
-            out_dir=out_dir,
-            bfi44_alpha=None,  # 小分组不做 guarded_r_dis
-            save_5x5_prefix=f"phase2_5x5_corr_{lang}" if len(grp) >= 2 else None,
-            print_table=True,
-        )
-        by_lang_rows.extend(grp_rows)
-        by_lang_summaries[lang] = grp_summary
 
     all_t_feat = [v for s in subjects for v in s["t_feat_ms"]]
     all_t_inf = [v for s in subjects for v in s["t_inf_ms"]]
@@ -293,7 +231,6 @@ def run() -> None:
         "t_total_ms_dual_model": summarize_latency(all_t_total),
         "rtf_cumulative": summarize_latency(all_rtf_cum),
         "model_summaries": model_summaries,
-        "model_summaries_by_language": by_lang_summaries,
     }
 
     print("\n--- SHARED DUAL-MODEL RUNTIME & CUMULATIVE RTF SUMMARY ---")
@@ -331,11 +268,6 @@ def run() -> None:
         subject_rows.append(row)
 
     save_dataframe(out_dir / "phase2_per_trait_metrics.csv", pd.DataFrame(per_trait_rows))
-    if by_lang_rows:
-        save_dataframe(
-            out_dir / "phase2_per_trait_metrics_by_lang.csv",
-            pd.DataFrame(by_lang_rows),
-        )
     save_dataframe(out_dir / "phase2_subject_metrics.csv", pd.DataFrame(subject_rows))
     save_json(out_dir / "phase2_latency_summary.json", latency_summary)
 
