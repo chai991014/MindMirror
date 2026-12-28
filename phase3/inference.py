@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 import sys
 from typing import Any
@@ -14,13 +13,11 @@ from utils import (
     DEFAULT_PHASE1_CKPT_DIR,
     DEFAULT_PHASE3_CACHE_DIR,
     DEFAULT_USER_DB_DIR,
-    INPUT_CLIP_BOUNDARY,
     OCEAN_COLS,
     REPO_ROOT,
     build_manifest,
     file_sha256,
     load_phase3_subjects,
-    read_jsonl,
     resolve_repo_path,
     save_json,
     setup_logger,
@@ -35,8 +32,9 @@ CONFIG: dict[str, Any] = {
     "user_db_dir": DEFAULT_USER_DB_DIR,
     "ckpt_dir": DEFAULT_PHASE1_CKPT_DIR,
     "cache_dir": DEFAULT_PHASE3_CACHE_DIR,
-    "filter_mode": "include",
+    "filter_mode": "include",                   # include / exclude
     "user_keys": ["abcde", "cjy", "jy", "stephanie", "test"],
+    "trim_variant": "raw",                      # raw | tail_trimmed | head_tail_trimmed
     "require_completed_questionnaire": True,
     "require_complete_mirrornet": True,
     "scaler_filename": "acoustic_scaler.joblib",
@@ -101,7 +99,7 @@ class MirrorNetFallback(nn.Module):
 
 
 class InferenceEngine:
-    """Frozen-checkpoint offline inference engine for Phase 3 (replay, denoise, zeroing)."""
+    """Frozen-checkpoint offline inference engine for Phase 3 (replay, zeroing)."""
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.cfg = dict(CONFIG)
@@ -309,12 +307,24 @@ class InferenceEngine:
             missing_npz_count,
         )
 
-    def run(self, mode: str) -> Path:
+    def run(
+        self,
+        mode: str,
+        *,
+        feature_subdir: str = "features",
+        variant_name: str | None = None,
+        trim_meta: dict[str, Any] | None = None,
+    ) -> Path:
         normalized_mode = mode.strip().lower()
-        if normalized_mode not in {"replay", "denoise", "zeroing"}:
-            raise ValueError(f"Unsupported inference mode: {mode}")
+        if normalized_mode not in {"replay", "zeroing"}:
+            raise ValueError(f"Unsupported inference mode: {mode} (only replay/zeroing are supported)")
 
-        mode_dir = self.cache_dir / normalized_mode
+        tag = (variant_name or str(self.cfg.get("trim_variant") or "raw")).strip().lower()
+        mode_dir = (
+            self.cache_dir / f"replay_{tag}"
+            if normalized_mode == "replay"
+            else self.cache_dir / normalized_mode
+        )
         mode_dir.mkdir(parents=True, exist_ok=True)
 
         subjects = load_phase3_subjects(
@@ -327,7 +337,6 @@ class InferenceEngine:
         if not subjects:
             raise RuntimeError("No valid Phase 3 subjects matched filter criteria.")
 
-        feature_subdir = "features_denoised" if normalized_mode == "denoise" else "features"
         records, ua_scaled, ul, y_true, missing_npz_count = self._collect_turn_features(
             subjects,
             feature_subdir=feature_subdir,
@@ -398,6 +407,7 @@ class InferenceEngine:
 
         save_json(mode_dir / "summary.json", extra_payload)
 
+        trim_info = trim_meta or {}
         manifest = build_manifest(
             mode=f"inference_{normalized_mode}",
             n_subjects=len(subjects),
@@ -407,7 +417,12 @@ class InferenceEngine:
             scaler_sha256=self.scaler_sha256,
             xai_stats_source=self.xai_stats_source,
             filter_mode=str(self.cfg["filter_mode"]),
+            trim_mode=str(trim_info.get("trim_mode", tag if normalized_mode == "replay" else "none")),
+            tail_guard_sec=trim_info.get("tail_guard_sec"),
+            fallback_count=int(trim_info.get("fallback_count", 0)),
             extra={
+                "variant_name": tag,
+                "feature_subdir": feature_subdir,
                 "checkpoint_sha256": self.ckpt_sha256,
                 "z_max_abs": share_diag["z_max_abs"],
                 "z_p99_abs": share_diag["z_p99_abs"],
@@ -423,11 +438,22 @@ class InferenceEngine:
         return predictions_path
 
 
-def run_engine(mode: str = "replay") -> Path:
+def run_engine(
+    mode: str = "replay",
+    *,
+    feature_subdir: str = "features",
+    variant_name: str | None = None,
+    trim_meta: dict[str, Any] | None = None,
+) -> Path:
     cache_dir = resolve_repo_path(CONFIG["cache_dir"])
     setup_logger(cache_dir / "logs", f"Inference_Phase3_{mode}")
     engine = InferenceEngine(CONFIG)
-    out_path = engine.run(mode)
+    out_path = engine.run(
+        mode,
+        feature_subdir=feature_subdir,
+        variant_name=variant_name,
+        trim_meta=trim_meta,
+    )
     print(f"[✓] Phase 3 inference ({mode}) saved to: {out_path}")
     return out_path
 

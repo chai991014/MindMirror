@@ -18,9 +18,8 @@ OCEAN_COLS: list[str] = [
 ]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-DEFAULT_USER_DB_DIR = Path("phase2/user_db/users")
-# DEFAULT_EVAL_OUTPUT_DIR = Path("output/phase2_outputs/evaluation")
-DEFAULT_EVAL_OUTPUT_DIR = Path("output/phase2_outputs/evaluation/debug")
+DEFAULT_USER_DB_DIR = REPO_ROOT / "phase2/user_db/users"
+DEFAULT_EVAL_OUTPUT_DIR = REPO_ROOT / "output/phase2_outputs/evaluation/debug"
 
 
 def resolve_repo_path(raw_path: str | Path) -> Path:

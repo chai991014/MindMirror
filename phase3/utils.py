@@ -19,12 +19,12 @@ OCEAN_COLS: list[str] = [
     "neuroticism",
 ]
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-DEFAULT_USER_DB_DIR = Path("phase2/user_db/users")
-DEFAULT_PHASE1_CKPT_DIR = Path("output/phase1_outputs/checkpoints")
-DEFAULT_PHASE3_OUTPUT_DIR = Path("output/phase3_outputs")
-DEFAULT_PHASE3_CACHE_DIR = Path("output/phase3_outputs/cache")
-DEFAULT_PHASE3_EVAL_DIR = Path("output/phase3_outputs/evaluation")
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_USER_DB_DIR = REPO_ROOT / "phase2/user_db/users"
+DEFAULT_PHASE1_CKPT_DIR = REPO_ROOT / "output/phase1_outputs/checkpoints"
+DEFAULT_PHASE3_OUTPUT_DIR = REPO_ROOT / "output/phase3_outputs/debug"
+DEFAULT_PHASE3_CACHE_DIR = DEFAULT_PHASE3_OUTPUT_DIR / "cache"
+DEFAULT_PHASE3_EVAL_DIR = DEFAULT_PHASE3_OUTPUT_DIR / "evaluation"
 
 INPUT_CLIP_BOUNDARY: None = None  # Explicit provenance: no input clipping (input_clip: null)
 
@@ -305,12 +305,18 @@ def build_manifest(
     scaler_sha256: str,
     xai_stats_source: str,
     filter_mode: str,
+    trim_mode: str = "none",
+    tail_guard_sec: float | None = None,
+    fallback_count: int = 0,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     manifest: dict[str, Any] = {
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "mode": mode,
         "filter_mode": filter_mode,
+        "trim_mode": str(trim_mode),
+        "tail_guard_sec": tail_guard_sec,
+        "fallback_count": int(fallback_count),
         "ocean_cols": list(OCEAN_COLS),
         "n_subjects": int(n_subjects),
         "n_turns_used": int(n_turns_used),
@@ -334,6 +340,7 @@ def verify_manifest(
     manifest_path: str | Path,
     *,
     expected_mode: str | None = None,
+    expected_trim_mode: str | None = None,
     expected_n_subjects: int | None = None,
     expected_scaler_sha256: str | None = None,
     expected_filter_mode: str | None = None,
@@ -362,5 +369,9 @@ def verify_manifest(
     if expected_scaler_sha256 and str(manifest.get("scaler_sha256", "")).lower() != expected_scaler_sha256.strip().lower():
         raise ValueError(
             f"Manifest scaler_sha256 mismatch: expected={expected_scaler_sha256}, actual={manifest.get('scaler_sha256')}"
+        )
+    if expected_trim_mode and manifest.get("trim_mode") != expected_trim_mode:
+        raise ValueError(
+            f"Manifest trim_mode mismatch: expected={expected_trim_mode}, actual={manifest.get('trim_mode')}"
         )
     return manifest

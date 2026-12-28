@@ -9,21 +9,87 @@
   ],
   "n_subjects": 5,
   "n_user_turns": 155,
+  "n_readable_wavs": 153,
   "audio_quality_flag_counts": {
     "ok": 121,
     "unusually_long": 32,
     "unknown": 2
   },
+  "phase2_trim_reference": {
+    "speech_hold_sec": 2.5,
+    "tail_trim_ratio": 0.8,
+    "min_audio_sec": 0.5,
+    "max_audio_sec": 30.0,
+    "tail_gap_sec": 1.5,
+    "tail_guard_sec": 0.4,
+    "tail_alert_sec": 2.5
+  },
   "snr_db": {
     "median": 56.39815747419205,
     "p10": 37.034294304248796,
-    "pct_below_15db": 0.0
+    "pct_below_15db": 0.0,
+    "note": "proxy p90-p10; can inflate on near-zero digital silence frames"
   },
   "silence_ratio_pct": {
+    "denominator": "readable_wavs",
     "median": 49.852796859666334,
     "p90": 83.33807289229692,
     "pct_above_50": 49.673202614379086
   },
+  "silence_boundaries": {
+    "lead_median_sec": 1.57,
+    "lead_ratio_pct": {
+      "median": 5.824544582933846,
+      "p90": 28.694483464266522,
+      "pct_gt_20": 17.647058823529413,
+      "pct_gt_30": 9.15032679738562
+    },
+    "interior_median_pct": 27.97807294960995,
+    "tail_median_sec": 0.5199999999999996,
+    "tail_p90_sec": 1.5339999999999996,
+    "trailing_median_sec": 0.5,
+    "n_tail_ge_2s": 11,
+    "n_tail_ge_5s": 4,
+    "pct_tail_ge_alert": 6.535947712418301,
+    "trim_candidate_median_sec": 0.11999999999999955,
+    "tail_gt_pct": {
+      "gt_0_5s": 63.39869281045751,
+      "gt_1_0s": 13.725490196078432,
+      "gt_2_5s": 6.535947712418301
+    },
+    "residual_after_hypothetical_trim_pct": {
+      "gt_tail_guard": 9.15032679738562,
+      "gt_speech_hold": 2.6143790849673203
+    },
+    "tail_alert_by_session": {
+      "abcde": {
+        "n_tail_ge_2s": 10,
+        "n_tail_ge_5s": 4,
+        "n_tail_alert": 9
+      },
+      "cjy": {
+        "n_tail_ge_2s": 1,
+        "n_tail_ge_5s": 0,
+        "n_tail_alert": 1
+      },
+      "jy": {
+        "n_tail_ge_2s": 0,
+        "n_tail_ge_5s": 0,
+        "n_tail_alert": 0
+      },
+      "stephanie": {
+        "n_tail_ge_2s": 0,
+        "n_tail_ge_5s": 0,
+        "n_tail_alert": 0
+      },
+      "test": {
+        "n_tail_ge_2s": 0,
+        "n_tail_ge_5s": 0,
+        "n_tail_alert": 0
+      }
+    }
+  },
   "max_clip_ratio_pct": 0.052816901408450696,
-  "denoise_decision_hint": "keep_raw_primary_or_light_check_only"
+  "denoise_decision_hint": "keep_raw_primary_or_light_check_only",
+  "phase3_tail_trim_hint": "optional_tail_trim_check"
 }

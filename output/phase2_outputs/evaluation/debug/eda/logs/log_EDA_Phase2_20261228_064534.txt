@@ -1,0 +1,22 @@
+========================================================================
+ PHASE 2 DATA QUALITY EDA | mode=include | matched=5/21 
+========================================================================
+
+[1] Subjects analyzed: 5 | User turns: 155
+session_key language  n_user_turns  n_long_turns  wav_missing  mean_snr_db  mean_lead_silence_sec  mean_interior_silence_ratio  mean_tail_silence_sec  n_tail_gt_hold
+      abcde       zh            51             0            0    42.559435               0.727451                    51.447656               0.511961               1
+        cjy       zh            27             9            1    93.008338               1.703077                    11.267687               0.416923               0
+         jy       en            21            11            1   102.173061               2.356000                    10.513254               0.429000               0
+  stephanie       zh            36             1            0    54.769614               0.021944                    26.230979               0.053056               0
+       test       en            20            11            0   103.895533               2.353500                     9.933351               0.426000               0
+
+[2] audio_quality_flag counts: {'ok': 121, 'unusually_long': 32, 'unknown': 2}
+
+[3] Acoustic & boundary summary (turn-level):
+  WAV missing : 2 / 155
+  Est SNR (dB): median=56.40, p10=37.03
+  Silence (%) : median=49.85, p90=83.34
+  Boundaries  : lead_med=0.78s, interior_med=20.7%, tail_med=0.41s, tail_p90=0.53s
+  Clip (%)    : max=0.0528
+
+[✓] Saved Phase 2 EDA reports to: C:\Users\JY\Desktop\MindMirror\output\phase2_outputs\evaluation\debug\eda
