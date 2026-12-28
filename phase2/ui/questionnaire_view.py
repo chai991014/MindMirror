@@ -18,7 +18,8 @@ from phase2.services.session_manager import normalize_user_key
 
 
 def _build_q_header_md(lang: str) -> str:
-    is_zh = str(lang or "").strip().lower().startswith("zh")
+    raw = str(lang or "").strip().lower()
+    is_zh = raw.startswith("zh") or "中文" in raw
     if is_zh:
         return (
             "## 对话前问卷（BFI-44）\n"
@@ -34,7 +35,8 @@ def _build_q_header_md(lang: str) -> str:
 
 def build_questionnaire_status(lang: str, ratings: list[Optional[int]], extra_note: str = "") -> str:
     missing = unanswered_indices(ratings)
-    is_zh = str(lang or "").strip().lower().startswith("zh")
+    raw = str(lang or "").strip().lower()
+    is_zh = raw.startswith("zh") or "中文" in raw
     if not missing:
         base = (
             "所有题目均已选择评分，可以点击“完成并进入对话”。"
@@ -57,7 +59,8 @@ def open_questionnaire_updates(
     ratings: list[Optional[int]],
     note: str = "",
 ):
-    norm_lang = "zh" if str(selected_lang or "").strip().lower().startswith("zh") else "en"
+    raw_lang = str(selected_lang or "").strip().lower()
+    norm_lang = "zh" if (raw_lang.startswith("zh") or "中文" in raw_lang) else "en"
     padded = pad_ratings(ratings)
     qs = questions_for_lang(norm_lang)
     choices = choices_for_lang(norm_lang)
@@ -97,7 +100,9 @@ def save_questionnaire_progress(raw_user_key: str, lang_val: str, *answers):
         return "Error: Missing or unregistered participant key."
     ratings = pad_ratings(list(answers))
     save_questionnaire_state(selected_key, lang_val, ratings, completed=False)
-    note = "已自动保存当前选择。" if str(lang_val).startswith("zh") else "Selection saved automatically."
+    raw_lang = str(lang_val or "").strip().lower()
+    is_zh = raw_lang.startswith("zh") or "中文" in raw_lang
+    note = "已自动保存当前选择。" if is_zh else "Selection saved automatically."
     return build_questionnaire_status(lang_val, ratings, extra_note=note)
 
 

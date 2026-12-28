@@ -466,6 +466,7 @@ def build_ui(
             fn=continue_with_key,
             inputs=[auth["user_key_box"]],
             outputs=[
+                auth["lang_select_dd"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 consent["consent_panel"],
@@ -542,6 +543,7 @@ def build_ui(
                 *consent_checks,
             ],
             outputs=[
+                auth["lang_select_dd"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 consent["consent_panel"],
@@ -586,6 +588,7 @@ def build_ui(
             fn=complete_questionnaire_and_continue,
             inputs=[auth["user_key_box"], auth["lang_select_dd"], *q_boxes],
             outputs=[
+                auth["lang_select_dd"],
                 auth["init_panel"],
                 auth["lang_panel"],
                 consent["consent_panel"],

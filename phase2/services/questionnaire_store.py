@@ -215,7 +215,8 @@ def save_questionnaire_state(
     completed: bool,
 ) -> dict:
     key = normalize_user_key(user_key)
-    norm_lang = "zh" if str(language or "").strip().lower().startswith("zh") else "en"
+    raw_lang = str(language or "").strip().lower()
+    norm_lang = "zh" if (raw_lang.startswith("zh") or "中文" in raw_lang) else "en"
     clean_answers = pad_ratings(answers)
     is_done = bool(completed) and not unanswered_indices(clean_answers)
     scores = score_bfi44(clean_answers) if is_done else None

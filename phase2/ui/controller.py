@@ -95,6 +95,7 @@ def continue_with_key(raw_user_key: str):
     if not selected_key:
         err_msg = "Error: Please enter a key code before continuing."
         return (
+            gr.skip(),
             gr.update(visible=True),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -117,6 +118,7 @@ def continue_with_key(raw_user_key: str):
         first_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
         profile_md, q_md, hist_md = admin_load_key_details(first_key)
         return (
+            gr.skip(),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -141,6 +143,7 @@ def continue_with_key(raw_user_key: str):
     if not is_user_key_registered(selected_key):
         err_msg = f"Error: Key '{selected_key}' is not registered in user_db."
         return (
+            gr.skip(),
             gr.update(visible=True),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -163,7 +166,9 @@ def continue_with_key(raw_user_key: str):
         q_state = load_questionnaire_state(selected_key)
         saved_lang = (q_state.get("language") if q_state else None) or get_key_language(selected_key, default="en")
         v_upd = _voice_panel_updates(selected_key, saved_lang, read_only=True)
+        lang_choice = "中文 (zh)" if saved_lang == "zh" else "English (en)"
         return (
+            lang_choice,
             v_upd[0],
             v_upd[1],
             gr.update(visible=False),
@@ -192,6 +197,7 @@ def continue_with_key(raw_user_key: str):
 
     if q_state is None or (not q_state.get("completed") and not has_any_answer(saved_ratings)):
         return (
+            gr.skip(),
             gr.update(visible=False),
             gr.update(visible=True),
             gr.update(visible=False),
@@ -213,7 +219,9 @@ def continue_with_key(raw_user_key: str):
 
     if q_state.get("completed") and not unanswered_indices(saved_ratings):
         v_upd = _voice_panel_updates(selected_key, saved_lang)
+        lang_choice = "中文 (zh)" if saved_lang == "zh" else "English (en)"
         return (
+            lang_choice,
             v_upd[0],
             v_upd[1],
             gr.update(visible=False),
@@ -244,6 +252,7 @@ def continue_with_key(raw_user_key: str):
         note="Previous incomplete ratings loaded." if saved_lang == "en" else "已载入你上次未完成的评分作答。",
     )
     return (
+        q_ui[0],
         q_ui[2],
         q_ui[3],
         gr.update(visible=False),
@@ -318,6 +327,7 @@ def accept_consent_and_open_questionnaire(
     if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         err_msg = "Error: Missing or unregistered participant key."
         return (
+            gr.skip(),
             gr.update(visible=True),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -336,10 +346,11 @@ def accept_consent_and_open_questionnaire(
     if len(flags) < 5 or not all(bool(x) for x in flags):
         msg = (
             "请先勾选全部 5 项知情同意声明后再继续。"
-            if str(lang_val or "").startswith("zh")
+            if (str(lang_val or "").strip().lower().startswith("zh") or "中文" in str(lang_val or ""))
             else "Please tick all 5 consent checkboxes before continuing."
         )
         return (
+            gr.skip(),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=True),
@@ -360,6 +371,7 @@ def accept_consent_and_open_questionnaire(
     ratings = pad_ratings(existing_state.get("answers") if existing_state else [])
     q_ui = open_questionnaire_updates(selected_key, lang_val, ratings)
     return (
+        q_ui[0],
         q_ui[2],
         q_ui[3],
         gr.update(visible=False),
@@ -387,7 +399,7 @@ def _voice_panel_updates(
     summary_md = build_profile_summary_markdown(selected_key, lang_val, include_model_pred=read_only)
     back_start_label = (
         "返回起始页"
-        if str(lang_val or "").strip().lower().startswith("zh")
+        if (str(lang_val or "").strip().lower().startswith("zh") or "中文" in str(lang_val or ""))
         else "Back to Start Screen"
     )
     return (
@@ -417,6 +429,7 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
     if not selected_key or is_admin_key(selected_key) or not is_user_key_registered(selected_key):
         err_msg = "Error: Missing or unregistered participant key."
         return (
+            gr.skip(),
             gr.update(visible=True),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -437,6 +450,7 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
         save_questionnaire_state(selected_key, lang_val, ratings, completed=False)
         status_md = build_questionnaire_status(lang_val, ratings)
         return (
+            gr.skip(),
             gr.update(visible=False),
             gr.update(visible=False),
             gr.update(visible=False),
@@ -453,7 +467,10 @@ def complete_questionnaire_and_continue(raw_user_key: str, lang_val: str, *answe
 
     save_questionnaire_state(selected_key, lang_val, ratings, completed=True)
     v_upd = _voice_panel_updates(selected_key, lang_val)
+    raw_lang = str(lang_val or "").strip().lower()
+    is_zh = raw_lang.startswith("zh") or "中文" in raw_lang
     return (
+        "中文 (zh)" if is_zh else "English (en)",
         v_upd[0],
         v_upd[1],
         gr.update(visible=False),
