@@ -21,7 +21,9 @@ OCEAN_COLS: list[str] = [
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_USER_DB_DIR = REPO_ROOT / "phase2/user_db/users"
-DEFAULT_PHASE1_CKPT_DIR = REPO_ROOT / "output/phase1_outputs/checkpoints"
+DEFAULT_PHASE1_OUTPUT_DIR = REPO_ROOT / "output/phase1_outputs"
+DEFAULT_PHASE1_CKPT_DIR = DEFAULT_PHASE1_OUTPUT_DIR / "checkpoints"
+DEFAULT_PHASE1_EVAL_DIR = DEFAULT_PHASE1_OUTPUT_DIR / "evaluation"
 DEFAULT_PHASE3_OUTPUT_DIR = REPO_ROOT / "output/phase3_outputs/debug"
 DEFAULT_PHASE3_CACHE_DIR = DEFAULT_PHASE3_OUTPUT_DIR / "cache"
 DEFAULT_PHASE3_EVAL_DIR = DEFAULT_PHASE3_OUTPUT_DIR / "evaluation"
@@ -375,3 +377,66 @@ def verify_manifest(
             f"Manifest trim_mode mismatch: expected={expected_trim_mode}, actual={manifest.get('trim_mode')}"
         )
     return manifest
+
+
+def _safe_pearson(x: np.ndarray, y: np.ndarray) -> float:
+    mask = np.isfinite(x) & np.isfinite(y)
+    if int(np.sum(mask)) < 2:
+        return float("nan")
+    xm = x[mask]
+    ym = y[mask]
+    if float(np.std(xm)) < 1e-12 or float(np.std(ym)) < 1e-12:
+        return float("nan")
+    return float(np.corrcoef(xm, ym)[0, 1])
+
+
+def _compute_trait_metrics(y_pred: np.ndarray, y_true: np.ndarray) -> dict[str, float]:
+    diff = y_pred - y_true
+    mae = float(np.mean(np.abs(diff)))
+    signed_bias = float(np.mean(diff))
+    pred_std = float(np.std(y_pred))
+    true_std = float(np.std(y_true))
+    std_ratio = float(pred_std / true_std) if true_std > 1e-12 else float("nan")
+    r_val = _safe_pearson(y_pred, y_true)
+    return {
+        "mae": mae,
+        "signed_bias": signed_bias,
+        "pred_std": pred_std,
+        "true_std": true_std,
+        "std_ratio": std_ratio,
+        "pearson_r": r_val,
+    }
+
+
+def _compute_5x5_corr(pred_mat: np.ndarray, true_mat: np.ndarray) -> pd.DataFrame:
+    data: dict[str, list[float]] = {}
+    for j, t_pred in enumerate(OCEAN_COLS):
+        col_vals: list[float] = []
+        for k, _t_true in enumerate(OCEAN_COLS):
+            col_vals.append(_safe_pearson(pred_mat[:, j], true_mat[:, k]))
+        data[t_pred] = col_vals
+    df = pd.DataFrame(data, index=[f"true_{t}" for t in OCEAN_COLS])
+    df.columns = [f"pred_{t}" for t in OCEAN_COLS]
+    return df
+
+
+def _compute_icc3_1(matrix: np.ndarray) -> float:
+    arr = np.asarray(matrix, dtype=np.float64)
+    if arr.ndim != 2 or arr.shape[0] < 2 or arr.shape[1] < 2:
+        return float("nan")
+    n, k = arr.shape
+    mean_subj = np.mean(arr, axis=1, keepdims=True)
+    mean_stage = np.mean(arr, axis=0, keepdims=True)
+    grand_mean = float(np.mean(arr))
+
+    ss_total = float(np.sum((arr - grand_mean) ** 2))
+    ss_rows = float(k * np.sum((mean_subj - grand_mean) ** 2))
+    ss_cols = float(n * np.sum((mean_stage - grand_mean) ** 2))
+    ss_error = max(0.0, ss_total - ss_rows - ss_cols)
+
+    ms_rows = ss_rows / max(n - 1, 1)
+    ms_error = ss_error / max((n - 1) * (k - 1), 1)
+    denom = ms_rows + (k - 1) * ms_error
+    if denom <= 1e-12:
+        return float("nan")
+    return float((ms_rows - ms_error) / denom)

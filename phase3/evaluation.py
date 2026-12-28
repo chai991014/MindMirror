@@ -1,24 +1,34 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from plot import (
+    _save_by_lang_corr_plot,
+    _save_granularity_plots,
+    _save_loso_influence_plot,
+    _save_replay_plots,
+    _save_trim_plots,
+    _save_xai_share_comparison_plot,
+    _save_xai_zeroing_comparison_plot,
+)
 from utils import (
     DEFAULT_PHASE1_CKPT_DIR,
+    DEFAULT_PHASE1_EVAL_DIR,
     DEFAULT_PHASE3_CACHE_DIR,
     DEFAULT_PHASE3_EVAL_DIR,
     DEFAULT_USER_DB_DIR,
     INPUT_CLIP_BOUNDARY,
     OCEAN_COLS,
     REPO_ROOT,
+    _compute_5x5_corr,
+    _compute_icc3_1,
+    _compute_trait_metrics,
     build_manifest,
     extract_ocean_vector,
     load_phase3_subjects,
@@ -34,13 +44,15 @@ from utils import (
 )
 
 # ==============================================================================
-# HARDCODED CONFIGURATION (Phase 3 offline evaluation - MirrorNet focus)
+# HARDCODED CONFIGURATION (Phase 3 offline evaluation)
 # ==============================================================================
 CONFIG: dict[str, Any] = {
     "user_db_dir": DEFAULT_USER_DB_DIR,
     "ckpt_dir": DEFAULT_PHASE1_CKPT_DIR,
     "cache_dir": DEFAULT_PHASE3_CACHE_DIR,
     "eval_dir": DEFAULT_PHASE3_EVAL_DIR,
+    "phase1_summary_csv": DEFAULT_PHASE1_EVAL_DIR / "phase1_summary_metrics.csv",
+    "phase1_full_eval_json": DEFAULT_PHASE1_EVAL_DIR / "phase1_full_evaluation.json",
     "filter_mode": "include",  # formal run: "exclude"; debug: "include"
     "user_keys": ["abcde", "cjy", "jy", "stephanie", "test"],
     "require_completed_questionnaire": True,
@@ -48,74 +60,39 @@ CONFIG: dict[str, Any] = {
     "scaler_filename": "acoustic_scaler.joblib",
     "expected_scaler_sha256": None,
     "ckpt_filename": "mirrornet.pt",
+    "model_names": [
+        "unimodal_acoustic_lgbm",
+        "unimodal_linguistic_lgbm",
+        "decision_late_fusion",
+        "early_concat_xgb",
+        "bottleneck_mlp",
+        "mirrornet",
+    ],
     "trim_variants": ["raw", "tail_trimmed", "head_tail_trimmed"],
     "run_replay_for_missing_variants": True,
+    "force_replay": True,
     "dpi": 200,
 }
 
 
-def _safe_pearson(x: np.ndarray, y: np.ndarray) -> float:
-    mask = np.isfinite(x) & np.isfinite(y)
-    if int(np.sum(mask)) < 2:
-        return float("nan")
-    xm = x[mask]
-    ym = y[mask]
-    if float(np.std(xm)) < 1e-12 or float(np.std(ym)) < 1e-12:
-        return float("nan")
-    return float(np.corrcoef(xm, ym)[0, 1])
+def _normalize_stage_key(raw_stage: Any) -> str:
+    text = str(raw_stage or "unknown").strip().lower()
+    m = re.search(r"stage[_\s-]*([1-4])\b", text)
+    if m:
+        return f"stage_{m.group(1)}"
+    return text or "unknown"
 
 
-def _compute_trait_metrics(y_pred: np.ndarray, y_true: np.ndarray) -> dict[str, float]:
-    diff = y_pred - y_true
-    mae = float(np.mean(np.abs(diff)))
-    signed_bias = float(np.mean(diff))
-    pred_std = float(np.std(y_pred))
-    true_std = float(np.std(y_true))
-    std_ratio = float(pred_std / true_std) if true_std > 1e-12 else float("nan")
-    r_val = _safe_pearson(y_pred, y_true)
-    return {
-        "mae": mae,
-        "signed_bias": signed_bias,
-        "pred_std": pred_std,
-        "true_std": true_std,
-        "std_ratio": std_ratio,
-        "pearson_r": r_val,
-    }
-
-
-def _compute_5x5_corr(pred_mat: np.ndarray, true_mat: np.ndarray) -> pd.DataFrame:
-    data: dict[str, list[float]] = {}
-    for j, t_pred in enumerate(OCEAN_COLS):
-        col_vals: list[float] = []
-        for k, _t_true in enumerate(OCEAN_COLS):
-            col_vals.append(_safe_pearson(pred_mat[:, j], true_mat[:, k]))
-        data[t_pred] = col_vals
-    df = pd.DataFrame(data, index=[f"true_{t}" for t in OCEAN_COLS])
-    df.columns = [f"pred_{t}" for t in OCEAN_COLS]
-    return df
-
-
-def _compute_icc3_1(matrix: np.ndarray) -> float:
-    """Two-way mixed, single-measure consistency ICC(3,1) over (n_subjects, k_stages)."""
-    arr = np.asarray(matrix, dtype=np.float64)
-    if arr.ndim != 2 or arr.shape[0] < 2 or arr.shape[1] < 2:
-        return float("nan")
-    n, k = arr.shape
-    mean_subj = np.mean(arr, axis=1, keepdims=True)
-    mean_stage = np.mean(arr, axis=0, keepdims=True)
-    grand_mean = float(np.mean(arr))
-
-    ss_total = float(np.sum((arr - grand_mean) ** 2))
-    ss_rows = float(k * np.sum((mean_subj - grand_mean) ** 2))
-    ss_cols = float(n * np.sum((mean_stage - grand_mean) ** 2))
-    ss_error = max(0.0, ss_total - ss_rows - ss_cols)
-
-    ms_rows = ss_rows / max(n - 1, 1)
-    ms_error = ss_error / max((n - 1) * (k - 1), 1)
-    denom = ms_rows + (k - 1) * ms_error
-    if denom <= 1e-12:
-        return float("nan")
-    return float((ms_rows - ms_error) / denom)
+def _weighted_slice_mean(
+    ua_raw: np.ndarray,
+    ul_raw: np.ndarray,
+    weights: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    w = np.maximum(np.asarray(weights, dtype=np.float64), 1e-6)
+    w_sum = float(np.sum(w))
+    mean_a = np.sum(ua_raw.astype(np.float64) * w[:, None], axis=0) / w_sum
+    mean_l = np.sum(ul_raw.astype(np.float64) * w[:, None], axis=0) / w_sum
+    return mean_a.astype(np.float32), mean_l.astype(np.float32)
 
 
 def _load_inference_engine_class() -> Any:
@@ -147,7 +124,6 @@ def _build_engine(cfg: dict[str, Any]) -> Any:
 
 
 def _load_affected_turn_keys(cache_dir: Path, variant: str) -> set[str]:
-    """Return turn keys where trimming actually occurred (wav exists, no fallback, removed_sec > 0)."""
     records_path = cache_dir / "trimmed" / variant / "trim_records.jsonl"
     if not records_path.exists():
         return set()
@@ -165,147 +141,28 @@ def _load_affected_turn_keys(cache_dir: Path, variant: str) -> set[str]:
     return affected
 
 
-def _collect_turn_features_from_trimmed_cache(
+def _run_trimmed_variant_replay(
     engine: Any,
-    subjects: list[dict[str, Any]],
-    variant: str,
-    cache_dir: Path,
-) -> tuple[list[dict[str, Any]], np.ndarray, np.ndarray, np.ndarray, int]:
-    feat_root = cache_dir / "trimmed" / variant / "features"
-    if not feat_root.exists():
-        raise FileNotFoundError(f"Trimmed feature directory not found: {feat_root}")
-
-    records: list[dict[str, Any]] = []
-    ua_scaled_list: list[np.ndarray] = []
-    ul_list: list[np.ndarray] = []
-    y_true_list: list[np.ndarray] = []
-    missing_npz_count = 0
-
-    for subj in subjects:
-        key = str(subj["session_key"])
-        y_true = np.asarray(subj["y_true"], dtype=np.float32)
-        seen_turns: set[str] = set()
-        for row in subj["score_rows"]:
-            tid = str(row.get("turn_id") or "").strip()
-            if not tid or tid in seen_turns:
-                continue
-            seen_turns.add(tid)
-
-            npz_path = feat_root / key / f"{tid}.npz"
-            if not npz_path.exists():
-                missing_npz_count += 1
-                continue
-
-            with np.load(npz_path) as npz:
-                ua_raw = np.nan_to_num(
-                    np.asarray(npz["u_a"], dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0
-                ).reshape(1, -1)
-                ul_raw = np.nan_to_num(
-                    np.asarray(npz["u_l"], dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0
-                ).reshape(-1)
-
-            ua_scaled = np.nan_to_num(
-                np.asarray(engine.scaler.transform(ua_raw), dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0
-            )[0]
-            records.append(
-                {
-                    "session_key": key,
-                    "turn_id": tid,
-                    "stage": row.get("stage", "unknown"),
-                    "language": row.get("language", subj["language"]),
-                    "y_true": {t: float(y_true[j]) for j, t in enumerate(OCEAN_COLS)},
-                }
-            )
-            ua_scaled_list.append(ua_scaled)
-            ul_list.append(ul_raw)
-            y_true_list.append(y_true)
-
-    if not records:
-        raise RuntimeError(f"No valid NPZ features found under trimmed variant '{variant}'.")
-
-    return (
-        records,
-        np.stack(ua_scaled_list, axis=0),
-        np.stack(ul_list, axis=0),
-        np.stack(y_true_list, axis=0),
-        missing_npz_count,
-    )
-
-
-def _run_replay_for_variant(
-    engine: Any,
-    subjects: list[dict[str, Any]],
     variant: str,
     cache_dir: Path,
     filter_mode: str,
 ) -> Path:
-    out_dir = cache_dir / f"replay_{variant}"
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    trim_manifest_path = cache_dir / "trimmed" / variant / f"{variant}_manifest.json"
+    trim_dir = cache_dir / "trimmed" / variant
+    feat_root = trim_dir / "features"
+    if not feat_root.exists():
+        raise FileNotFoundError(f"Trimmed feature directory not found: {feat_root}")
+    trim_manifest_path = trim_dir / f"{variant}_manifest.json"
     trim_manifest = read_json(trim_manifest_path) if trim_manifest_path.exists() else {}
     trim_summary = (
         trim_manifest.get("trim_summary", {}) if isinstance(trim_manifest.get("trim_summary"), dict) else {}
     )
-
-    records, ua_scaled, ul, y_true, missing_npz_count = _collect_turn_features_from_trimmed_cache(
-        engine=engine,
-        subjects=subjects,
-        variant=variant,
-        cache_dir=cache_dir,
+    return engine.run(
+        "replay_variant",
+        feature_subdir="features",
+        feature_root_override=feat_root,
+        variant_name=variant,
+        trim_meta=trim_summary,
     )
-    y_hat, y_a, y_l, alpha_t = engine._forward_pair(ua_scaled, ul)
-    share_diag = engine._compute_share_diagnostics(ua_scaled, ul, alpha_t)
-
-    pred_path = out_dir / "predictions.jsonl"
-    with open(pred_path, "w", encoding="utf-8") as f:
-        for i, rec in enumerate(records):
-            row_out = {
-                **rec,
-                "trim_variant": variant,
-                "y_hat": {t: float(y_hat[i, j]) for j, t in enumerate(OCEAN_COLS)},
-                "y_a": {t: float(y_a[i, j]) for j, t in enumerate(OCEAN_COLS)},
-                "y_l": {t: float(y_l[i, j]) for j, t in enumerate(OCEAN_COLS)},
-                "alpha_t": {t: float(alpha_t[i, j]) for j, t in enumerate(OCEAN_COLS)},
-            }
-            f.write(json.dumps(row_out, ensure_ascii=False) + "\n")
-
-    summary_payload = {
-        "trim_variant": variant,
-        "checkpoint_path": str(engine.ckpt_path),
-        "checkpoint_sha256": engine.ckpt_sha256,
-        "share_diagnostics": share_diag,
-        "trim_summary": trim_summary,
-    }
-    save_json(out_dir / "summary.json", summary_payload)
-
-    manifest = build_manifest(
-        mode="inference_replay",
-        n_subjects=len(subjects),
-        n_turns_used=len(records),
-        missing_npz_count=missing_npz_count,
-        scaler_path=engine.scaler_path,
-        scaler_sha256=engine.scaler_sha256,
-        xai_stats_source=engine.xai_stats_source,
-        filter_mode=filter_mode,
-        trim_mode=variant,
-        tail_guard_sec=trim_summary.get("tail_guard_sec"),
-        fallback_count=int(trim_summary.get("fallback_count", 0)),
-        extra={
-            "variant_name": variant,
-            "checkpoint_sha256": engine.ckpt_sha256,
-            "z_max_abs": share_diag["z_max_abs"],
-            "z_p99_abs": share_diag["z_p99_abs"],
-            "mean_norm_a": share_diag["mean_norm_a"],
-            "mean_norm_l": share_diag["mean_norm_l"],
-            "artifacts": {
-                "predictions_jsonl": str(pred_path),
-                "summary_json": str(out_dir / "summary.json"),
-            },
-        },
-    )
-    write_manifest(out_dir / "manifest.json", manifest)
-    return pred_path
 
 
 def _load_subjects_with_guardrail(cfg: dict[str, Any]) -> list[dict[str, Any]]:
@@ -322,37 +179,181 @@ def _load_subjects_with_guardrail(cfg: dict[str, Any]) -> list[dict[str, Any]]:
     return subjects
 
 
+def _extract_session_final_predictions(
+    subjects: list[dict[str, Any]],
+    rows: list[dict[str, Any]],
+    model_names: list[str],
+) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    by_session: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        key = str(r.get("session_key") or "").strip()
+        if key:
+            by_session.setdefault(key, []).append(r)
+
+    subj_order = [str(s["session_key"]) for s in subjects if str(s["session_key"]) in by_session]
+    if not subj_order:
+        raise RuntimeError("No overlapping subjects between load_phase3_subjects and replay predictions.")
+
+    valid_model_keys: list[str] = []
+    for mk in model_names:
+        if all(
+            any(isinstance(r.get("predictions"), dict) and mk in r["predictions"] for r in by_session[key])
+            for key in subj_order
+        ):
+            valid_model_keys.append(mk)
+
+    subj_map = {str(s["session_key"]): s for s in subjects}
+    y_true_list: list[np.ndarray] = []
+    preds_by_model: dict[str, list[np.ndarray]] = {mk: [] for mk in valid_model_keys}
+
+    for key in subj_order:
+        subj = subj_map[key]
+        final_row = by_session[key][-1]
+        y_true_list.append(np.asarray(subj["y_true"], dtype=np.float64))
+        for mk in valid_model_keys:
+            vec = extract_ocean_vector(final_row.get("predictions", {}).get(mk)).astype(np.float64)
+            preds_by_model[mk].append(vec)
+
+    y_true_mat = np.stack(y_true_list, axis=0)
+    preds_out = {mk: np.stack(preds_by_model[mk], axis=0) for mk in valid_model_keys}
+    return y_true_mat, preds_out
+
+
 # ==============================================================================
-# 1. ON-DEMAND / PARITY REPLAY ENTRY
+# 1. SECTION 4.1: 6-MODEL OFFLINE REPLAY & PHASE 1 CROSS-COMPARISON
 # ==============================================================================
-def run_replay(cfg: dict[str, Any] | None = None) -> dict[str, Path]:
+def run_replay(cfg: dict[str, Any] | None = None) -> Path:
     active_cfg = dict(CONFIG)
     if cfg:
         active_cfg.update(cfg)
 
     cache_dir = resolve_repo_path(active_cfg["cache_dir"])
-    eval_dir = resolve_repo_path(active_cfg["eval_dir"])
-    setup_logger(eval_dir / "logs", "Eval_Phase3_replay")
+    eval_dir = resolve_repo_path(active_cfg["eval_dir"]) / "replay_all_models"
+    eval_dir.mkdir(parents=True, exist_ok=True)
+    setup_logger(eval_dir / "logs", "Eval_Phase3_replay_all_models")
 
     subjects = _load_subjects_with_guardrail(active_cfg)
     engine = _build_engine(active_cfg)
 
-    outputs: dict[str, Path] = {}
-    for variant in active_cfg["trim_variants"]:
-        v = str(variant).strip().lower()
-        outputs[v] = _run_replay_for_variant(
-            engine=engine,
-            subjects=subjects,
-            variant=v,
-            cache_dir=cache_dir,
-            filter_mode=str(active_cfg["filter_mode"]),
+    replay_dir = cache_dir / "replay_all_models"
+    pred_path = replay_dir / "predictions.jsonl"
+    manifest_path = replay_dir / "manifest.json"
+    if bool(active_cfg.get("force_replay", True)) or (not pred_path.exists() or not manifest_path.exists()):
+        pred_path = engine.run("replay", feature_subdir="features")
+
+    manifest_r = verify_manifest(
+        manifest_path,
+        expected_mode="inference_replay",
+        expected_n_subjects=len(subjects),
+        expected_scaler_sha256=engine.scaler_sha256,
+        expected_filter_mode=str(active_cfg["filter_mode"]),
+    )
+
+    rows = read_jsonl(pred_path)
+    if not rows:
+        raise RuntimeError(f"No replay predictions found in {pred_path}")
+
+    model_names = list(active_cfg["model_names"])
+    y_true_sess, preds_sess_by_model = _extract_session_final_predictions(
+        subjects=subjects,
+        rows=rows,
+        model_names=model_names,
+    )
+
+    summary_rows: list[dict[str, Any]] = []
+    per_trait_rows: list[dict[str, Any]] = []
+    for mk, y_pred_sess in preds_sess_by_model.items():
+        per_trait = [
+            _compute_trait_metrics(y_pred_sess[:, j], y_true_sess[:, j]) for j in range(len(OCEAN_COLS))
+        ]
+        for j, trait in enumerate(OCEAN_COLS):
+            m = per_trait[j]
+            per_trait_rows.append(
+                {
+                    "model_key": mk,
+                    "trait": trait,
+                    "aggregation": "cumulative_features_session_final",
+                    "n_subjects": int(y_true_sess.shape[0]),
+                    "n_turns_source": len(rows),
+                    "mae": m["mae"],
+                    "signed_bias": m["signed_bias"],
+                    "pred_std": m["pred_std"],
+                    "true_std": m["true_std"],
+                    "std_ratio": m["std_ratio"],
+                    "pearson_r": m["pearson_r"],
+                }
+            )
+        summary_rows.append(
+            {
+                "model_key": mk,
+                "aggregation": "cumulative_features_session_final",
+                "n_subjects": int(y_true_sess.shape[0]),
+                "n_turns_source": len(rows),
+                "mae_mean": float(np.mean([m["mae"] for m in per_trait])),
+                "signed_bias_mean": float(np.mean([m["signed_bias"] for m in per_trait])),
+                "std_ratio_mean": float(np.nanmean([m["std_ratio"] for m in per_trait])),
+                "pearson_r_mean": float(np.nanmean([m["pearson_r"] for m in per_trait])),
+                "pred_std_mean": float(np.mean([m["pred_std"] for m in per_trait])),
+                "true_std_mean": float(np.mean([m["true_std"] for m in per_trait])),
+            }
         )
-    print(f"[✓] Replay complete for variants: {list(outputs.keys())}")
-    return outputs
+
+    summary_df = pd.DataFrame(summary_rows)
+    per_trait_df = pd.DataFrame(per_trait_rows)
+    out_csv = save_dataframe(eval_dir / "phase3_replay_all_models_summary.csv", summary_df)
+    per_trait_csv = save_dataframe(eval_dir / "phase3_replay_per_trait_metrics.csv", per_trait_df)
+
+    merged_df: pd.DataFrame | None = None
+    p1_csv = resolve_repo_path(active_cfg["phase1_summary_csv"])
+    if p1_csv.exists():
+        p1_df = pd.read_csv(p1_csv)
+        rename_map = {
+            "test_mae": "p1_test_mae",
+            "test_signed_bias": "p1_test_signed_bias",
+            "test_std_ratio": "p1_test_std_ratio",
+            "test_pearson_r": "p1_test_pearson_r",
+        }
+        keep_cols = ["model_key"] + [c for c in rename_map if c in p1_df.columns]
+        merged_df = summary_df.merge(p1_df[keep_cols].rename(columns=rename_map), on="model_key", how="left")
+        if "p1_test_mae" in merged_df.columns:
+            merged_df["delta_mae_p3_minus_p1"] = merged_df["mae_mean"] - merged_df["p1_test_mae"]
+        if "p1_test_pearson_r" in merged_df.columns:
+            merged_df["delta_r_p3_minus_p1"] = merged_df["pearson_r_mean"] - merged_df["p1_test_pearson_r"]
+        save_dataframe(eval_dir / "phase3_replay_vs_phase1.csv", merged_df)
+
+    plot_artifacts = _save_replay_plots(
+        eval_dir=eval_dir,
+        model_names=model_names,
+        per_trait_df=per_trait_df,
+        comp_df=merged_df,
+        dpi=int(active_cfg["dpi"]),
+    )
+
+    manifest = build_manifest(
+        mode="eval_replay_all_models",
+        n_subjects=int(y_true_sess.shape[0]),
+        n_turns_used=int(manifest_r.get("n_turns_used", len(rows))),
+        missing_npz_count=int(manifest_r.get("missing_npz_count", 0)),
+        scaler_path=engine.scaler_path,
+        scaler_sha256=engine.scaler_sha256,
+        xai_stats_source=engine.xai_stats_source,
+        filter_mode=str(active_cfg["filter_mode"]),
+        extra={
+            "aggregation": "cumulative_features_session_final",
+            "artifacts": {
+                "summary_csv": str(out_csv),
+                "per_trait_csv": str(per_trait_csv),
+                **plot_artifacts,
+            },
+        },
+    )
+    write_manifest(eval_dir / "manifest.json", manifest)
+    print(f"[✓] 6-model cumulative replay evaluation saved to: {out_csv}")
+    return out_csv
 
 
 # ==============================================================================
-# 2. SECTION 4.3: GRANULARITY (Turn / Stage / Session, cumulative snapshot)
+# 2. SECTION 4.3: GRANULARITY
 # ==============================================================================
 def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
     active_cfg = dict(CONFIG)
@@ -364,98 +365,207 @@ def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
     setup_logger(eval_dir / "logs", "Eval_Phase3_granularity")
 
     subjects = _load_subjects_with_guardrail(active_cfg)
-    scaler_path = resolve_repo_path(active_cfg["ckpt_dir"]) / str(active_cfg["scaler_filename"])
-    _, scaler_sha256 = verify_scaler_artifact(scaler_path, active_cfg.get("expected_scaler_sha256"))
+    engine = _build_engine(active_cfg)
+    scaler_path = engine.scaler_path
+    scaler_sha256 = engine.scaler_sha256
 
-    turn_records: list[dict[str, Any]] = []
-    stage_records: list[dict[str, Any]] = []
-    session_true: list[np.ndarray] = []
-    session_pred: list[np.ndarray] = []
-    icc_matrix_rows: list[list[float]] = []
+    records, ua_raw, ul_raw, _y_true_turns, missing_npz_count = engine._collect_turn_features(
+        subjects,
+        feature_subdir="features",
+    )
 
     stage_order = ["stage_1", "stage_2", "stage_3", "stage_4"]
-    for subj in subjects:
-        y_true = np.asarray(subj["y_true"], dtype=np.float64)
-        session_true.append(y_true)
-        session_pred.append(np.asarray(subj["pred_mirrornet"], dtype=np.float64))
+    subj_map = {str(s["session_key"]): s for s in subjects}
 
-        by_stage: dict[str, list[np.ndarray]] = {}
-        for r in subj["score_rows"]:
-            pred_vec = extract_ocean_vector(r.get("predictions", {}).get("mirrornet")).astype(np.float64)
-            stage_name = str(r.get("stage") or "unknown")
-            by_stage.setdefault(stage_name, []).append(pred_vec)
-            turn_records.append(
-                {
-                    "session_key": subj["session_key"],
-                    "turn_id": r.get("turn_id"),
-                    "stage": stage_name,
-                    "mae": float(np.mean(np.abs(pred_vec - y_true))),
-                    "signed_bias": float(np.mean(pred_vec - y_true)),
-                }
-            )
+    turn_indices_by_subj: dict[str, list[int]] = {}
+    for i, rec in enumerate(records):
+        turn_indices_by_subj.setdefault(str(rec["session_key"]), []).append(i)
 
-        subj_stage_maes: list[float] = []
-        for st, vecs in by_stage.items():
-            snap_vec = vecs[-1]
-            stage_records.append(
-                {
-                    "session_key": subj["session_key"],
-                    "stage": st,
-                    "mae": float(np.mean(np.abs(snap_vec - y_true))),
-                    "signed_bias": float(np.mean(snap_vec - y_true)),
-                }
-            )
-        for st in stage_order:
-            if st in by_stage:
-                subj_stage_maes.append(float(np.mean(np.abs(by_stage[st][-1] - y_true))))
-        if len(subj_stage_maes) == len(stage_order):
-            icc_matrix_rows.append(subj_stage_maes)
+    # 1. raw_turn
+    ua_turn_scaled = np.asarray(engine.scaler.transform(ua_raw), dtype=np.float32)
+    y_hat_turn, _, _, _ = engine._forward_pair(ua_turn_scaled, ul_raw)
+    turn_true_mat = np.array(
+        [[rec["y_true"][t] for t in OCEAN_COLS] for rec in records],
+        dtype=np.float64,
+    )
+    raw_turn_metrics = [
+        _compute_trait_metrics(y_hat_turn[:, j], turn_true_mat[:, j]) for j in range(len(OCEAN_COLS))
+    ]
 
-    turn_df = pd.DataFrame(turn_records)
-    stage_df = pd.DataFrame(stage_records)
-    sess_true_mat = np.stack(session_true, axis=0)
-    sess_pred_mat = np.stack(session_pred, axis=0)
-    corr_5x5 = _compute_5x5_corr(sess_pred_mat, sess_true_mat)
-    corr_5x5.to_csv(eval_dir / "phase3_session_5x5_corr_mirrornet.csv")
+    # 2. raw_stage
+    raw_stage_rows: list[dict[str, Any]] = []
+    raw_stage_pred_list: list[np.ndarray] = []
+    raw_stage_true_list: list[np.ndarray] = []
+    raw_mae_icc_rows: list[list[float]] = []
+    pred_icc_by_trait_rows: dict[str, list[list[float]]] = {t: [] for t in OCEAN_COLS}
+
+    for key, idxs in turn_indices_by_subj.items():
+        y_true = np.asarray(subj_map[key]["y_true"], dtype=np.float64)
+        by_stage: dict[str, list[int]] = {}
+        for idx in idxs:
+            st_norm = _normalize_stage_key(records[idx].get("stage"))
+            by_stage.setdefault(st_norm, []).append(idx)
+
+        stage_slice_a: list[np.ndarray] = []
+        stage_slice_l: list[np.ndarray] = []
+        stage_keys_present: list[str] = []
+        for st_norm, st_idxs in by_stage.items():
+            w_arr = np.array([records[i]["turn_weight_sec"] for i in st_idxs], dtype=np.float64)
+            ma, ml = _weighted_slice_mean(ua_raw[st_idxs], ul_raw[st_idxs], w_arr)
+            stage_slice_a.append(ma)
+            stage_slice_l.append(ml)
+            stage_keys_present.append(st_norm)
+
+        sa_scaled = np.asarray(engine.scaler.transform(np.stack(stage_slice_a, axis=0)), dtype=np.float32)
+        sl_arr = np.stack(stage_slice_l, axis=0)
+        sy_hat, _, _, _ = engine._forward_pair(sa_scaled, sl_arr)
+
+        stage_mae_by_key: dict[str, float] = {}
+        stage_pred_by_key: dict[str, np.ndarray] = {}
+        for k_i, st_norm in enumerate(stage_keys_present):
+            pred_vec = sy_hat[k_i].astype(np.float64)
+            raw_stage_pred_list.append(pred_vec)
+            raw_stage_true_list.append(y_true)
+            mae_val = float(np.mean(np.abs(pred_vec - y_true)))
+            stage_mae_by_key[st_norm] = mae_val
+            stage_pred_by_key[st_norm] = pred_vec
+
+            row_dict: dict[str, Any] = {
+                "session_key": key,
+                "stage": st_norm,
+                "n_turns": len(by_stage[st_norm]),
+                "mae": mae_val,
+                "signed_bias": float(np.mean(pred_vec - y_true)),
+            }
+            for j, trait in enumerate(OCEAN_COLS):
+                row_dict[f"pred_{trait}"] = float(pred_vec[j])
+            raw_stage_rows.append(row_dict)
+
+        if all(st in stage_mae_by_key for st in stage_order):
+            raw_mae_icc_rows.append([stage_mae_by_key[st] for st in stage_order])
+            for j, trait in enumerate(OCEAN_COLS):
+                pred_icc_by_trait_rows[trait].append([stage_pred_by_key[st][j] for st in stage_order])
+
+    raw_stage_df = pd.DataFrame(raw_stage_rows)
+    stage_detail_csv = save_dataframe(eval_dir / "phase3_granularity_raw_stage_detail.csv", raw_stage_df)
+    raw_stage_pred_mat = np.stack(raw_stage_pred_list, axis=0)
+    raw_stage_true_mat = np.stack(raw_stage_true_list, axis=0)
+    raw_stage_metrics = [
+        _compute_trait_metrics(raw_stage_pred_mat[:, j], raw_stage_true_mat[:, j])
+        for j in range(len(OCEAN_COLS))
+    ]
+
+    mae_icc_val = (
+        _compute_icc3_1(np.array(raw_mae_icc_rows, dtype=np.float64)) if raw_mae_icc_rows else float("nan")
+    )
+    pred_icc_by_trait: dict[str, float] = {
+        trait: (
+            _compute_icc3_1(np.array(pred_icc_by_trait_rows[trait], dtype=np.float64))
+            if pred_icc_by_trait_rows[trait]
+            else float("nan")
+        )
+        for trait in OCEAN_COLS
+    }
+    pred_icc_vals = [v for v in pred_icc_by_trait.values() if np.isfinite(v)]
+    pred_icc_mean = float(np.mean(pred_icc_vals)) if pred_icc_vals else float("nan")
+
+    # 3. raw_session
+    sess_order = [str(s["session_key"]) for s in subjects if str(s["session_key"]) in turn_indices_by_subj]
+    sess_slice_a: list[np.ndarray] = []
+    sess_slice_l: list[np.ndarray] = []
+    sess_true_raw_list: list[np.ndarray] = []
+    for key in sess_order:
+        idxs = turn_indices_by_subj[key]
+        w_arr = np.array([records[i]["turn_weight_sec"] for i in idxs], dtype=np.float64)
+        ma, ml = _weighted_slice_mean(ua_raw[idxs], ul_raw[idxs], w_arr)
+        sess_slice_a.append(ma)
+        sess_slice_l.append(ml)
+        sess_true_raw_list.append(np.asarray(subj_map[key]["y_true"], dtype=np.float64))
+
+    sess_a_scaled = np.asarray(engine.scaler.transform(np.stack(sess_slice_a, axis=0)), dtype=np.float32)
+    sess_l_arr = np.stack(sess_slice_l, axis=0)
+    y_hat_sess_raw, _, _, _ = engine._forward_pair(sess_a_scaled, sess_l_arr)
+    sess_true_raw_mat = np.stack(sess_true_raw_list, axis=0)
+    raw_sess_metrics = [
+        _compute_trait_metrics(y_hat_sess_raw[:, j], sess_true_raw_mat[:, j])
+        for j in range(len(OCEAN_COLS))
+    ]
+    corr_5x5_session = _compute_5x5_corr(y_hat_sess_raw.astype(np.float64), sess_true_raw_mat)
+    corr_5x5_csv = eval_dir / "phase3_session_5x5_corr_raw_slice_mirrornet.csv"
+    corr_5x5_session.to_csv(corr_5x5_csv)
+
+    icc_trait_cols = {f"pred_icc3_1_{t}": pred_icc_by_trait[t] for t in OCEAN_COLS}
+    nan_trait_cols = {f"pred_icc3_1_{t}": float("nan") for t in OCEAN_COLS}
 
     summary_rows = [
         {
-            "granularity": "turn_cumulative",
-            "n_units": len(turn_df),
-            "mae_mean": float(turn_df["mae"].mean()) if not turn_df.empty else float("nan"),
-            "mae_sd": float(turn_df["mae"].std()) if not turn_df.empty else float("nan"),
-            "signed_bias_mean": float(turn_df["signed_bias"].mean()) if not turn_df.empty else float("nan"),
-            "icc3_1": float("nan"),
+            "granularity": "raw_turn",
+            "n_units": len(records),
+            "mae_mean": float(np.mean([m["mae"] for m in raw_turn_metrics])),
+            "mae_sd": float(np.std(np.mean(np.abs(y_hat_turn - turn_true_mat), axis=1))),
+            "signed_bias_mean": float(np.mean([m["signed_bias"] for m in raw_turn_metrics])),
+            "pearson_r_mean": float(np.nanmean([m["pearson_r"] for m in raw_turn_metrics])),
+            "std_ratio_mean": float(np.nanmean([m["std_ratio"] for m in raw_turn_metrics])),
+            "pred_icc3_1_mean": float("nan"),
+            **nan_trait_cols,
+            "mae_icc3_1": float("nan"),
         },
         {
-            "granularity": "stage_cumulative",
-            "n_units": len(stage_df),
-            "mae_mean": float(stage_df["mae"].mean()) if not stage_df.empty else float("nan"),
-            "mae_sd": float(stage_df["mae"].std()) if not stage_df.empty else float("nan"),
-            "signed_bias_mean": float(stage_df["signed_bias"].mean()) if not stage_df.empty else float("nan"),
-            "icc3_1": _compute_icc3_1(np.array(icc_matrix_rows, dtype=np.float64)) if icc_matrix_rows else float("nan"),
+            "granularity": "raw_stage",
+            "n_units": len(raw_stage_df),
+            "mae_mean": float(np.mean([m["mae"] for m in raw_stage_metrics])),
+            "mae_sd": float(raw_stage_df["mae"].std()) if not raw_stage_df.empty else float("nan"),
+            "signed_bias_mean": float(np.mean([m["signed_bias"] for m in raw_stage_metrics])),
+            "pearson_r_mean": float(np.nanmean([m["pearson_r"] for m in raw_stage_metrics])),
+            "std_ratio_mean": float(np.nanmean([m["std_ratio"] for m in raw_stage_metrics])),
+            "pred_icc3_1_mean": pred_icc_mean,
+            **icc_trait_cols,
+            "mae_icc3_1": mae_icc_val,
         },
         {
-            "granularity": "session_final_snapshot",
-            "n_units": len(subjects),
-            "mae_mean": float(np.mean(np.abs(sess_pred_mat - sess_true_mat))),
-            "mae_sd": float(np.std(np.mean(np.abs(sess_pred_mat - sess_true_mat), axis=1))),
-            "signed_bias_mean": float(np.mean(sess_pred_mat - sess_true_mat)),
-            "icc3_1": float("nan"),
+            "granularity": "raw_session",
+            "n_units": len(sess_order),
+            "mae_mean": float(np.mean([m["mae"] for m in raw_sess_metrics])),
+            "mae_sd": float(np.std(np.mean(np.abs(y_hat_sess_raw - sess_true_raw_mat), axis=1))),
+            "signed_bias_mean": float(np.mean([m["signed_bias"] for m in raw_sess_metrics])),
+            "pearson_r_mean": float(np.nanmean([m["pearson_r"] for m in raw_sess_metrics])),
+            "std_ratio_mean": float(np.nanmean([m["std_ratio"] for m in raw_sess_metrics])),
+            "pred_icc3_1_mean": float("nan"),
+            **nan_trait_cols,
+            "mae_icc3_1": float("nan"),
         },
     ]
     out_csv = save_dataframe(eval_dir / "phase3_granularity_summary.csv", pd.DataFrame(summary_rows))
 
+    plot_artifacts = _save_granularity_plots(
+        eval_dir=eval_dir,
+        summary_rows=summary_rows,
+        corr_5x5_session=corr_5x5_session,
+        raw_stage_df=raw_stage_df,
+        stage_order=stage_order,
+        pred_icc_mean=pred_icc_mean,
+        mae_icc_val=mae_icc_val,
+        dpi=int(active_cfg["dpi"]),
+    )
+
     manifest = build_manifest(
         mode="eval_granularity",
         n_subjects=len(subjects),
-        n_turns_used=len(turn_df),
-        missing_npz_count=0,
+        n_turns_used=len(records),
+        missing_npz_count=missing_npz_count,
         scaler_path=scaler_path,
         scaler_sha256=scaler_sha256,
-        xai_stats_source="phase2_native_scores_jsonl",
+        xai_stats_source=engine.xai_stats_source,
         filter_mode=str(active_cfg["filter_mode"]),
-        extra={"snapshot_basis": "cumulative_state_snapshot"},
+        extra={
+            "snapshot_basis": "independent_raw_slice",
+            "artifacts": {
+                "summary_csv": str(out_csv),
+                "raw_stage_detail_csv": str(stage_detail_csv),
+                "session_5x5_raw_csv": str(corr_5x5_csv),
+                **plot_artifacts,
+            },
+        },
     )
     write_manifest(eval_dir / "manifest.json", manifest)
     print(f"[✓] Granularity evaluation saved to: {out_csv}")
@@ -479,6 +589,7 @@ def run_by_lang(cfg: dict[str, Any] | None = None) -> Path:
     _, scaler_sha256 = verify_scaler_artifact(scaler_path, active_cfg.get("expected_scaler_sha256"))
 
     rows_out: list[dict[str, Any]] = []
+    corr_by_lang: dict[str, tuple[int, pd.DataFrame]] = {}
     for lang in ("en", "zh"):
         subset = [s for s in subjects if str(s.get("language") or "").lower().startswith(lang)]
         if not subset:
@@ -490,6 +601,7 @@ def run_by_lang(cfg: dict[str, Any] | None = None) -> Path:
         per_trait = [_compute_trait_metrics(y_pred_mat[:, j], y_true_mat[:, j]) for j in range(len(OCEAN_COLS))]
         corr_5x5 = _compute_5x5_corr(y_pred_mat, y_true_mat)
         corr_5x5.to_csv(eval_dir / f"phase3_5x5_corr_{lang}_mirrornet.csv")
+        corr_by_lang[lang] = (len(subset), corr_5x5)
 
         rows_out.append(
             {
@@ -504,6 +616,7 @@ def run_by_lang(cfg: dict[str, Any] | None = None) -> Path:
         )
 
     out_csv = save_dataframe(eval_dir / "phase3_by_lang_summary.csv", pd.DataFrame(rows_out))
+    plot_path = _save_by_lang_corr_plot(eval_dir, corr_by_lang, dpi=int(active_cfg["dpi"]))
     manifest = build_manifest(
         mode="eval_by_lang",
         n_subjects=len(subjects),
@@ -513,6 +626,7 @@ def run_by_lang(cfg: dict[str, Any] | None = None) -> Path:
         scaler_sha256=scaler_sha256,
         xai_stats_source="phase2_native_scores_jsonl",
         filter_mode=str(active_cfg["filter_mode"]),
+        extra={"artifacts": {"summary_csv": str(out_csv), **({"by_lang_5x5_png": plot_path} if plot_path else {})}},
     )
     write_manifest(eval_dir / "manifest.json", manifest)
     print(f"[✓] By-language evaluation saved to: {out_csv}")
@@ -578,20 +692,8 @@ def run_loso(cfg: dict[str, Any] | None = None) -> Path:
     )
     out_csv = save_dataframe(eval_dir / "phase3_loso_summary.csv", summary_df)
 
-    fig, ax = plt.subplots(figsize=(8, max(3.5, 0.35 * n)), dpi=int(active_cfg["dpi"]))
-    y_pos = np.arange(len(inf_df))
-    ax.hlines(y=y_pos, xmin=0.0, xmax=inf_df["delta_i"].to_numpy())
-    ax.plot(inf_df["delta_i"].to_numpy(), y_pos, "o")
-    ax.axvline(0.0, linestyle="--", linewidth=1.0)
-    labels = [f"{r.session_key} ({r.language or 'na'})" for r in inf_df.itertuples()]
-    ax.set_yticks(y_pos)
-    ax.set_yticklabels(labels)
-    ax.invert_yaxis()
-    ax.set_xlabel("Δ_i = LOO MAE - Full MAE")
-    ax.set_title("LOSO Influence Plot (MirrorNet)")
-    fig.tight_layout()
-    fig.savefig(eval_dir / "phase3_loso_influence.png")
-    plt.close(fig)
+    inf_png = _save_loso_influence_plot(eval_dir, inf_df, n_subjects=n, dpi=int(active_cfg["dpi"]))
+    inf_csv = eval_dir / "phase3_loso_influence.csv"
 
     manifest = build_manifest(
         mode="eval_loso",
@@ -602,6 +704,13 @@ def run_loso(cfg: dict[str, Any] | None = None) -> Path:
         scaler_sha256=scaler_sha256,
         xai_stats_source="phase2_native_scores_jsonl",
         filter_mode=str(active_cfg["filter_mode"]),
+        extra = {
+            "artifacts": {
+                "summary_csv": str(out_csv),
+                "influence_csv": str(inf_csv),
+                "influence_png": str(inf_png),
+            }
+        },
     )
     write_manifest(eval_dir / "manifest.json", manifest)
     print(f"[✓] LOSO evaluation saved to: {out_csv}")
@@ -639,16 +748,15 @@ def run_trim_eval(cfg: dict[str, Any] | None = None) -> Path:
         ):
             if engine is None:
                 engine = _build_engine(active_cfg)
-            pred_path = _run_replay_for_variant(
+            pred_path = _run_trimmed_variant_replay(
                 engine=engine,
-                subjects=subjects,
                 variant=v,
                 cache_dir=cache_dir,
                 filter_mode=str(active_cfg["filter_mode"]),
             )
         manifest = verify_manifest(
             manifest_path,
-            expected_mode="inference_replay",
+            expected_mode="inference_replay_variant",
             expected_trim_mode=v,
             expected_n_subjects=len(subjects),
             expected_scaler_sha256=scaler_sha256,
@@ -734,18 +842,7 @@ def run_trim_eval(cfg: dict[str, Any] | None = None) -> Path:
     summary_df = pd.DataFrame(summary_rows)
     out_csv = save_dataframe(eval_dir / "phase3_trim_paired_summary.csv", summary_df)
 
-    pooled_df = summary_df[summary_df["scope"] == "pooled"]
-    if not pooled_df.empty:
-        fig, axes = plt.subplots(1, 2, figsize=(10, 4), dpi=int(active_cfg["dpi"]))
-        axes[0].bar(pooled_df["variant"], pooled_df["mae_mean"])
-        axes[0].set_title("Paired Replay MAE (MirrorNet)")
-        axes[0].set_ylabel("MAE")
-        axes[1].bar(pooled_df["variant"], pooled_df["alpha_t_mean"])
-        axes[1].set_title("Mean Gate Weight α_t")
-        axes[1].set_ylabel("α_t")
-        fig.tight_layout()
-        fig.savefig(eval_dir / "phase3_trim_paired_comparison.png")
-        plt.close(fig)
+    trim_plots = _save_trim_plots(eval_dir, summary_df, dpi=int(active_cfg["dpi"]))
 
     manifest = build_manifest(
         mode="eval_trim_paired",
@@ -763,7 +860,10 @@ def run_trim_eval(cfg: dict[str, Any] | None = None) -> Path:
                 "tail_affected_turns": len(tail_keys),
                 "head_tail_affected_turns": len(head_tail_keys),
             },
-            "artifacts": {"summary_csv": str(out_csv)},
+            "artifacts": {
+                "summary_csv": str(out_csv),
+                **trim_plots,
+            },
         },
     )
     write_manifest(eval_dir / "manifest.json", manifest)
@@ -787,16 +887,10 @@ def run_xai_share(cfg: dict[str, Any] | None = None) -> Path:
     subjects = _load_subjects_with_guardrail(active_cfg)
     engine = _build_engine(active_cfg)
 
-    replay_dir = cache_dir / "replay_raw"
+    replay_dir = cache_dir / "replay_all_models"
     summary_path = replay_dir / "summary.json"
     if not summary_path.exists():
-        _run_replay_for_variant(
-            engine=engine,
-            subjects=subjects,
-            variant="raw",
-            cache_dir=cache_dir,
-            filter_mode=str(active_cfg["filter_mode"]),
-        )
+        engine.run("replay", feature_subdir="features")
 
     summary_data = read_json(summary_path)
     share_diag = summary_data.get("share_diagnostics", {})
@@ -815,11 +909,48 @@ def run_xai_share(cfg: dict[str, Any] | None = None) -> Path:
         )
     out_csv = save_dataframe(eval_dir / "phase3_xai_share_by_trait.csv", pd.DataFrame(rows))
 
+    comp_rows: list[dict[str, Any]] = []
+    artifacts_extra: dict[str, str] = {"share_csv": str(out_csv)}
+    p1_json_path = resolve_repo_path(active_cfg["phase1_full_eval_json"])
+    if p1_json_path.exists():
+        p1_xai = read_json(p1_json_path).get("mirrornet", {}).get("forward_xai_test", {})
+        for r in rows:
+            trait = r["trait"]
+            p1_t = p1_xai.get(trait, {})
+            p1_a = float(p1_t.get("acoustic_share_pct", np.nan))
+            p3_a = float(r["acoustic_share_pct"])
+            p1_l = float(p1_t.get("linguistic_share_pct", np.nan))
+            p3_l = float(r["linguistic_share_pct"])
+            comp_rows.append(
+                {
+                    "trait": trait,
+                    "p1_mean_alpha_t": float(p1_t.get("mean_alpha_t", np.nan)),
+                    "p3_mean_alpha_t": float(r["mean_alpha_t"]),
+                    "p1_acoustic_share_pct": p1_a,
+                    "p3_acoustic_share_pct": p3_a,
+                    "delta_acoustic_share_pp": p3_a - p1_a,
+                    "p1_linguistic_share_pct": p1_l,
+                    "p3_linguistic_share_pct": p3_l,
+                    "delta_linguistic_share_pp": p3_l - p1_l,
+                }
+            )
+        if comp_rows:
+            comp_df = pd.DataFrame(comp_rows)
+            comp_csv = save_dataframe(eval_dir / "phase3_xai_share_vs_phase1.csv", comp_df)
+            artifacts_extra["vs_phase1_csv"] = str(comp_csv)
+            plot_png = _save_xai_share_comparison_plot(eval_dir, comp_df, dpi=int(active_cfg["dpi"]))
+            if plot_png:
+                artifacts_extra["vs_phase1_png"] = plot_png
+
+    manifest_r = read_json(replay_dir / "manifest.json")
     provenance_payload = {
         "input_clip": INPUT_CLIP_BOUNDARY,
         "xai_stats_source": engine.xai_stats_source,
         "scaler_path": str(engine.scaler_path),
         "scaler_sha256": engine.scaler_sha256,
+        "n_subjects": int(manifest_r.get("n_subjects", len(subjects))),
+        "n_turns_used": int(manifest_r.get("n_turns_used", 0)),
+        "missing_npz_count": int(manifest_r.get("missing_npz_count", 0)),
         "z_max_abs": share_diag.get("z_max_abs"),
         "z_p99_abs": share_diag.get("z_p99_abs"),
         "mean_norm_a": share_diag.get("mean_norm_a"),
@@ -828,12 +959,11 @@ def run_xai_share(cfg: dict[str, Any] | None = None) -> Path:
     }
     save_json(eval_dir / "phase3_xai_share_provenance.json", provenance_payload)
 
-    manifest_raw = read_json(replay_dir / "manifest.json")
     manifest = build_manifest(
         mode="eval_xai_share",
-        n_subjects=int(manifest_raw.get("n_subjects", len(subjects))),
-        n_turns_used=int(manifest_raw.get("n_turns_used", 0)),
-        missing_npz_count=int(manifest_raw.get("missing_npz_count", 0)),
+        n_subjects=int(manifest_r.get("n_subjects", len(subjects))),
+        n_turns_used=int(manifest_r.get("n_turns_used", 0)),
+        missing_npz_count=int(manifest_r.get("missing_npz_count", 0)),
         scaler_path=engine.scaler_path,
         scaler_sha256=engine.scaler_sha256,
         xai_stats_source=engine.xai_stats_source,
@@ -843,7 +973,7 @@ def run_xai_share(cfg: dict[str, Any] | None = None) -> Path:
             "z_p99_abs": share_diag.get("z_p99_abs"),
             "mean_norm_a": share_diag.get("mean_norm_a"),
             "mean_norm_l": share_diag.get("mean_norm_l"),
-            "artifacts": {"share_csv": str(out_csv)},
+            "artifacts": artifacts_extra,
         },
     )
     write_manifest(eval_dir / "manifest.json", manifest)
@@ -887,6 +1017,34 @@ def run_xai_zeroing(cfg: dict[str, Any] | None = None) -> Path:
         )
     out_csv = save_dataframe(eval_dir / "phase3_xai_zeroing_summary.csv", pd.DataFrame(rows))
 
+    artifacts_extra: dict[str, str] = {"zeroing_csv": str(out_csv)}
+    p1_json_path = resolve_repo_path(active_cfg["phase1_full_eval_json"])
+    if p1_json_path.exists():
+        p1_z = read_json(p1_json_path).get("mirrornet", {}).get("zeroing_xai_test", {})
+        comp_rows: list[dict[str, Any]] = []
+        for r in rows:
+            trait = r["trait"]
+            p1_t = p1_z.get(trait, {})
+            comp_rows.append(
+                {
+                    "trait": trait,
+                    "p1_delta_y_acoustic": float(p1_t.get("delta_y_acoustic", np.nan)),
+                    "p3_delta_y_acoustic": float(r["delta_y_acoustic"]),
+                    "p1_delta_y_linguistic": float(p1_t.get("delta_y_linguistic", np.nan)),
+                    "p3_delta_y_linguistic": float(r["delta_y_linguistic"]),
+                    "p1_delta_mae": float(p1_t.get("delta_mae", np.nan)),
+                    "p3_delta_mae": float(r["delta_mae"]),
+                    "p1_delta_alpha_t": float(p1_t.get("delta_alpha_t", np.nan)),
+                    "p3_delta_alpha_t": float(r["delta_alpha_t"]),
+                }
+            )
+        comp_df = pd.DataFrame(comp_rows)
+        comp_csv = save_dataframe(eval_dir / "phase3_xai_zeroing_vs_phase1.csv", comp_df)
+        artifacts_extra["vs_phase1_csv"] = str(comp_csv)
+        plot_png = _save_xai_zeroing_comparison_plot(eval_dir, comp_df, dpi=int(active_cfg["dpi"]))
+        if plot_png:
+            artifacts_extra["vs_phase1_png"] = plot_png
+
     manifest_z = read_json(zero_dir / "manifest.json")
     manifest = build_manifest(
         mode="eval_xai_zeroing",
@@ -897,7 +1055,7 @@ def run_xai_zeroing(cfg: dict[str, Any] | None = None) -> Path:
         scaler_sha256=engine.scaler_sha256,
         xai_stats_source=engine.xai_stats_source,
         filter_mode=str(active_cfg["filter_mode"]),
-        extra={"artifacts": {"zeroing_csv": str(out_csv)}},
+        extra={"artifacts": artifacts_extra},
     )
     write_manifest(eval_dir / "manifest.json", manifest)
     print(f"[✓] XAI zeroing evaluation saved to: {out_csv}")
@@ -908,21 +1066,22 @@ def main(arg: str = "all") -> None:
     key = (arg or "all").strip().lower()
     dispatch = {
         "replay": run_replay,
-        "trim": run_trim_eval,
         "granularity": run_granularity,
         "by_lang": run_by_lang,
         "loso": run_loso,
+        "trim": run_trim_eval,
         "xai_share": run_xai_share,
         "xai_zeroing": run_xai_zeroing,
     }
     if key == "all":
         for fn in (
+            run_replay,
             run_granularity,
             run_by_lang,
             run_loso,
+            run_trim_eval,
             run_xai_share,
             run_xai_zeroing,
-            run_trim_eval,
         ):
             fn(CONFIG)
         return
@@ -932,4 +1091,4 @@ def main(arg: str = "all") -> None:
 
 
 if __name__ == "__main__":
-    main("replay")
+    main()

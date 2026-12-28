@@ -1,0 +1,1 @@
+[✓] Trim evaluation saved to: C:\Users\chai9\Desktop\MindMirror\output\phase3_outputs\debug\evaluation\trim_eval\phase3_trim_paired_summary.csv

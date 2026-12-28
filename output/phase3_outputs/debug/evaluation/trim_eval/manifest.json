@@ -1,0 +1,36 @@
+{
+  "created_at_utc": "2026-12-28T11:46:11.040790+00:00",
+  "mode": "eval_trim_paired",
+  "filter_mode": "include",
+  "trim_mode": "paired_raw_tail_head_tail",
+  "tail_guard_sec": null,
+  "fallback_count": 0,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "n_subjects": 5,
+  "n_turns_used": 151,
+  "missing_npz_count": 0,
+  "scaler_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
+  "scaler_sha256": "971a8112d5a324b2c6bb5da55611e2f51323d75e553fe8413e554de1cb1cb07a",
+  "xai_stats_source": "checkpoint:mirrornet.pt:xai_stats",
+  "input_clip": null,
+  "output_clip": [
+    0.0,
+    1.0
+  ],
+  "affected_turn_counts": {
+    "pooled": 151,
+    "tail_affected_turns": 103,
+    "head_tail_affected_turns": 115
+  },
+  "artifacts": {
+    "summary_csv": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\trim_eval\\phase3_trim_paired_summary.csv",
+    "paired_comparison_png": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\trim_eval\\phase3_trim_paired_comparison.png",
+    "delta_mae_grouped_png": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\trim_eval\\phase3_trim_delta_mae_grouped.png"
+  }
+}
