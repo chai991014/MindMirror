@@ -569,6 +569,7 @@ def derive_stage_state_from_turns(user_key: str) -> dict:
         "raw_turns": 0,
         "stage_turns": 0,
         "stage_audio_sec": 0.0,
+        "total_audio_sec": 0.0,
         "stage_complete": False,
         "pending_next_stage": None,
         "pending_transition_reason": None,
@@ -657,12 +658,18 @@ def derive_stage_state_from_turns(user_key: str) -> dict:
     raw_turns = max(0, int(last_user_turn.get("raw_turns") or 0))
     stage_turns = max(0, int(last_user_turn.get("stage_turns") or 0))
     stage_audio_sec = max(0.0, float(last_user_turn.get("stage_audio_sec") or 0.0))
+    total_audio_sec = sum(
+        max(0.0, float(r.get("audio_duration_sec") or 0.0))
+        for r in records
+        if r.get("turn_type") == "user_turn"
+    )
 
     return {
         "stage": stage,
         "raw_turns": raw_turns,
         "stage_turns": stage_turns,
         "stage_audio_sec": stage_audio_sec,
+        "total_audio_sec": round(total_audio_sec, 3),
         "stage_complete": stage_complete,
         "pending_next_stage": pending_next_stage,
         "pending_transition_reason": pending_transition_reason,
@@ -760,6 +767,7 @@ def get_stage_progress_snapshot(user_key: Optional[str]) -> dict:
         "stage": TAT_STAGES[0],
         "stage_turns": 0,
         "stage_audio_sec": 0.0,
+        "total_audio_sec": 0.0,
         "rem_min_turns": None,
         "rem_target_audio_sec": None,
         "session_finished": False,
@@ -771,20 +779,28 @@ def get_stage_progress_snapshot(user_key: Optional[str]) -> dict:
     stage = state["stage"] if state["stage"] in TAT_STAGES else TAT_STAGES[0]
     stage_turns = max(0, int(state.get("stage_turns") or 0))
     stage_audio_sec = max(0.0, float(state.get("stage_audio_sec") or 0.0))
+    total_audio_sec = max(0.0, float(state.get("total_audio_sec") or 0.0))
     session_finished = bool(state.get("session_finished"))
 
     cfg = STAGE_TRANSITION_CONFIGS.get(stage) or {}
     min_turns = int(cfg.get("min_turns") or 0)
+    max_turns = int(cfg.get("max_turns") or 0)
     target_audio_sec = float(cfg.get("target_audio_sec") or 0.0)
+    min_audio_sec = float(cfg.get("min_audio_sec") or 0.0)
 
     rem_turns = 0 if session_finished else max(0, min_turns - stage_turns)
+    rem_max_turn = 0 if session_finished else max(0, max_turns - stage_turns)
     rem_audio = 0.0 if session_finished else max(0.0, target_audio_sec - stage_audio_sec)
+    rem_min_audio_sec = 0.0 if session_finished else max(0.0, min_audio_sec - stage_audio_sec)
 
     return {
         "stage": stage,
         "stage_turns": stage_turns,
         "stage_audio_sec": round(stage_audio_sec, 3),
+        "total_audio_sec": round(total_audio_sec, 3),
         "rem_min_turns": rem_turns,
+        "rem_max_turn": rem_max_turn,
         "rem_target_audio_sec": round(rem_audio, 1),
+        "rem_min_audio_sec": round(rem_min_audio_sec, 1),
         "session_finished": session_finished,
     }

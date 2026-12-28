@@ -10,6 +10,7 @@ from typing import Optional
 import gradio as gr
 
 from phase1.utils import OCEAN_COLS
+from phase2.core.prompt import TAT_STAGES
 from phase2.services.questionnaire_store import (
     NUM_QUESTIONS,
     QUESTIONNAIRE_STATES,
@@ -25,6 +26,7 @@ from phase2.services.session_manager import (
     clear_user_session_state,
     get_active_lease_keys_snapshot,
     get_or_load_key_history,
+    get_stage_progress_snapshot,
     is_user_online,
     normalize_user_key,
     user_dir,
@@ -563,7 +565,27 @@ def admin_view_history(target_key: Optional[str]) -> str:
     if not turns:
         return f"### Conversation History — `{key}`\nNo conversation history found for this key."
 
-    lines = [f"### Conversation History — `{key}` ({len(turns)} turns)", ""]
+    snap = get_stage_progress_snapshot(key)
+    stage_label = str(snap.get("stage") or "")
+    total_audio_sec = snap.get("total_audio_sec")
+    rem_min_turns = snap.get("rem_min_turns")
+    rem_target_audio = snap.get("rem_target_audio_sec")
+    rem_max_turns = snap.get("rem_max_turn")
+    rem_min_audio = snap.get("rem_min_audio_sec")
+    min_turns_str = "-" if rem_min_turns is None else str(max(0, int(rem_min_turns)))
+    target_audio_str = "-" if rem_target_audio is None else f"{max(0.0, float(rem_target_audio)):.1f}"
+    max_turns_str = "-" if rem_max_turns is None else str(max(0, int(rem_max_turns)))
+    min_audio_str = "-" if rem_min_audio is None else f"{max(0.0, float(rem_min_audio)):.1f}"
+    lines = [
+        f"### Conversation History `{key}` — (`{len(turns)}` / `{total_audio_sec} s`)",
+        (
+            f"> - **Current Test Stage:** `{stage_label}`\n"      
+            f"> - **Min Turns / Max Audio:** `{min_turns_str}` / `{target_audio_str} s`\n"
+            f"> - **Max Turns / Min Audio:** `{max_turns_str}` / `{min_audio_str} s`"
+        ),
+        "---",
+    ]
+
     for idx, turn in enumerate(turns, start=1):
         u_t = (turn.get("user_text") or "").strip() or "[no transcript]"
         b_t = (turn.get("bot_text") or "").strip() or "[no response text]"
