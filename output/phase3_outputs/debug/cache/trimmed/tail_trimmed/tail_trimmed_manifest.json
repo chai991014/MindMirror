@@ -1,0 +1,57 @@
+{
+  "created_at_utc": "2026-12-28T08:04:02.341107+00:00",
+  "mode": "trim_and_extract_tail_trimmed",
+  "filter_mode": "include",
+  "trim_mode": "tail_trimmed",
+  "tail_guard_sec": 0.4,
+  "fallback_count": 0,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "n_subjects": 5,
+  "n_turns_used": 151,
+  "missing_npz_count": 0,
+  "scaler_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
+  "scaler_sha256": "971a8112d5a324b2c6bb5da55611e2f51323d75e553fe8413e554de1cb1cb07a",
+  "xai_stats_source": "phase2_multimodal_feature_extractor",
+  "input_clip": null,
+  "output_clip": [
+    0.0,
+    1.0
+  ],
+  "head_guard_sec": 0.0,
+  "linguistic_model_name": "intfloat/multilingual-e5-base",
+  "ocean_cols_ref": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "trim_summary": {
+    "trim_mode": "tail_trimmed",
+    "tail_guard_sec": 0.4,
+    "head_guard_sec": 0.0,
+    "min_audio_sec": 0.5,
+    "n_turns_total": 151,
+    "n_missing_wav": 0,
+    "n_missing_npz": 0,
+    "fallback_count": 0,
+    "fallback_rate_pct": 0.0,
+    "total_orig_sec": 2866.2599999999998,
+    "total_trimmed_sec": 2795.15,
+    "total_removed_sec": 71.11000000000001,
+    "median_removed_sec": 0.120000000000001,
+    "p90_removed_sec": 1.1399999999999988
+  },
+  "artifacts": {
+    "audio_dir": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\tail_trimmed\\audio",
+    "features_dir": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\tail_trimmed\\features",
+    "trim_records_jsonl": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\tail_trimmed\\trim_records.jsonl",
+    "trim_summary_json": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\tail_trimmed\\trim_summary.json"
+  }
+}
