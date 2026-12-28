@@ -131,7 +131,8 @@ def build_ocean_scores_markdown(user_key: Optional[str], lang_val: str = "en") -
     mirror_cells = _ocean_row_cells(mirror_pred)
     lgbm_cells = _ocean_row_cells(lgbm_pred)
 
-    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    raw_lang = str(lang_val or "").strip().lower()
+    is_zh = raw_lang.startswith("zh") or "中文" in raw_lang
     hdr_source = "来源" if is_zh else "Source"
     lbl_bfi = "BFI-44"
     lbl_mirror = "MirrorNet"
@@ -147,7 +148,8 @@ def build_ocean_scores_markdown(user_key: Optional[str], lang_val: str = "en") -
 
 
 def build_notice_markdown(lang_val: str = "en") -> str:
-    if str(lang_val or "").strip().lower().startswith("zh"):
+    raw_lang = str(lang_val or "").strip().lower()
+    if raw_lang.startswith("zh") or "中文" in raw_lang:
         text = "<strong>⚠️ 提示：</strong>聊到会话提示弹窗出现为止。"
     else:
         text = "<strong>⚠️ NOTE:</strong> chat until session notice pops out."
@@ -162,7 +164,8 @@ def build_notice_markdown(lang_val: str = "en") -> str:
 
 
 def build_stage_progress_markdown(user_key: Optional[str], lang_val: str = "en") -> str:
-    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    raw_lang = str(lang_val or "").strip().lower()
+    is_zh = raw_lang.startswith("zh") or "中文" in raw_lang
     key = normalize_user_key(user_key)
     total_stages = len(TAT_STAGES) if TAT_STAGES else 4
     if not key:
@@ -211,7 +214,8 @@ def enter_conversation_updates(
     selected_lang: str,
     selected_voice: str = "male",
 ):
-    norm_lang = "zh" if str(selected_lang or "").strip().lower().startswith("zh") else "en"
+    raw_lang = str(selected_lang or "").strip().lower()
+    norm_lang = "zh" if (raw_lang.startswith("zh") or "中文" in raw_lang) else "en"
     sid = new_session_id()
     start_conversation_lease(selected_key, sid)
     history = get_or_load_key_history(selected_key)

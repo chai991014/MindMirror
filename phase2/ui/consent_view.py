@@ -25,7 +25,8 @@ CONSENT_ITEMS_ZH = [
 
 
 def normalize_consent_lang(lang_val: Optional[str]) -> str:
-    return "zh" if str(lang_val or "").strip().lower().startswith("zh") else "en"
+    raw = str(lang_val or "").strip().lower()
+    return "zh" if (raw.startswith("zh") or "中文" in raw) else "en"
 
 
 def load_consent_markdown(lang_val: Optional[str]) -> str:

@@ -510,12 +510,11 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
 
             stored_lang = (get_key_language(self._session_key, default="") or "").strip() if self._session_key else ""
 
-            raw_lang = str(self._language or "").strip()
-            if stored_lang and (
-                not raw_lang
-                or (raw_lang.lower().startswith("en") and stored_lang.lower().startswith("zh"))
-            ):
-                self._language = stored_lang
+            raw_lang = str(stored_lang or self._language or "").strip().lower()
+            if raw_lang.startswith("zh") or "中文" in raw_lang:
+                self._language = "zh"
+            else:
+                self._language = "en"
 
             if self._has_opened_once and not allow_reopen_without_lease and self._session_key:
                 lease_info = ACTIVE_KEY_LEASES.get(self._session_key)

@@ -67,7 +67,8 @@ def build_profile_summary_markdown(
     include_model_pred: bool = False,
 ) -> str:
     key = normalize_user_key(user_key)
-    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    raw_lang = str(lang_val or "").strip().lower()
+    is_zh = raw_lang.startswith("zh") or "中文" in raw_lang
     if not key:
         return (
             "### Profile & BFI-44 OCEAN\n- *No key*"
@@ -167,7 +168,8 @@ def build_profile_summary_markdown(
 
 
 def voice_panel_texts(lang_val: str) -> dict:
-    is_zh = str(lang_val or "").strip().lower().startswith("zh")
+    raw_lang = str(lang_val or "").strip().lower()
+    is_zh = raw_lang.startswith("zh") or "中文" in raw_lang
     if is_zh:
         return {
             "header": "### 请选择语音音色",
