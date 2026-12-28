@@ -74,9 +74,9 @@ def open_questionnaire_updates(
     ]
 
     header_update = gr.update(value=_build_q_header_md(norm_lang), visible=True)
-
+    lang_choice = "中文 (zh)" if norm_lang == "zh" else "English (en)"
     return (
-        gr.update(value=norm_lang, interactive=False),
+        gr.update(value=lang_choice, interactive=False),
         gr.update(value=selected_key, interactive=False),
         gr.update(visible=False),  # init_panel
         gr.update(visible=False),  # lang_panel
