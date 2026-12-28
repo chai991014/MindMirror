@@ -219,4 +219,5 @@ __marimo__/
 
 # Dataset and UserDB
 *.wav
+*.mp4
 phase2/user_db
