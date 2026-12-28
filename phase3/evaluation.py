@@ -53,9 +53,10 @@ CONFIG: dict[str, Any] = {
     "eval_dir": DEFAULT_PHASE3_EVAL_DIR,
     "phase1_summary_csv": DEFAULT_PHASE1_EVAL_DIR / "phase1_summary_metrics.csv",
     "phase1_full_eval_json": DEFAULT_PHASE1_EVAL_DIR / "phase1_full_evaluation.json",
-    "filter_mode": "include",  # formal run: "exclude"; debug: "include"
-    "user_keys": ["abcde", "cjy", "jy", "stephanie", "test"],
+    "filter_mode": "all",  # [all, include, exclude]
+    "user_keys": [],
     "require_completed_questionnaire": True,
+    "require_completed_user_status": True,
     "require_complete_mirrornet": True,
     "scaler_filename": "acoustic_scaler.joblib",
     "expected_scaler_sha256": None,
@@ -115,6 +116,7 @@ def _build_engine(cfg: dict[str, Any]) -> Any:
         "filter_mode": cfg["filter_mode"],
         "user_keys": cfg["user_keys"],
         "require_completed_questionnaire": cfg["require_completed_questionnaire"],
+        "require_completed_user_status": cfg.get("require_completed_user_status", True),
         "require_complete_mirrornet": cfg["require_complete_mirrornet"],
         "scaler_filename": cfg["scaler_filename"],
         "expected_scaler_sha256": cfg.get("expected_scaler_sha256"),
@@ -172,6 +174,7 @@ def _load_subjects_with_guardrail(cfg: dict[str, Any]) -> list[dict[str, Any]]:
         filter_mode=filter_mode,
         user_keys=cfg["user_keys"],
         require_completed_questionnaire=bool(cfg["require_completed_questionnaire"]),
+        require_completed_user_status=bool(cfg.get("require_completed_user_status", True)),
         require_complete_mirrornet=bool(cfg["require_complete_mirrornet"]),
     )
     if not subjects:
@@ -353,7 +356,7 @@ def run_replay(cfg: dict[str, Any] | None = None) -> Path:
 
 
 # ==============================================================================
-# 2. SECTION 4.3: GRANULARITY
+# 2. SECTION 4.3: GRANULARITY + STAGE-WISE XAI & ZEROING DIAGNOSTICS
 # ==============================================================================
 def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
     active_cfg = dict(CONFIG)
@@ -392,7 +395,7 @@ def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
         _compute_trait_metrics(y_hat_turn[:, j], turn_true_mat[:, j]) for j in range(len(OCEAN_COLS))
     ]
 
-    # 2. raw_stage
+    # 2. raw_stage (+ native alpha_t, norm diagnostics & zeroing perturbation)
     raw_stage_rows: list[dict[str, Any]] = []
     raw_stage_pred_list: list[np.ndarray] = []
     raw_stage_true_list: list[np.ndarray] = []
@@ -418,17 +421,47 @@ def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
 
         sa_scaled = np.asarray(engine.scaler.transform(np.stack(stage_slice_a, axis=0)), dtype=np.float32)
         sl_arr = np.stack(stage_slice_l, axis=0)
-        sy_hat, _, _, _ = engine._forward_pair(sa_scaled, sl_arr)
+        sy_hat, ya_base, yl_base, s_alpha = engine._forward_pair(sa_scaled, sl_arr)
+
+        y_true_slices = np.broadcast_to(y_true[None, :], sy_hat.shape).astype(np.float64)
+        base_mae_slices = np.mean(np.abs(sy_hat.astype(np.float64) - y_true_slices), axis=1)
+
+        zeros_a = np.zeros_like(sa_scaled)
+        hat_no_a, ya_no_a, _, alpha_no_a = engine._forward_pair(zeros_a, sl_arr)
+        mae_no_a = np.mean(np.abs(hat_no_a.astype(np.float64) - y_true_slices), axis=1)
+
+        zeros_l = np.zeros_like(sl_arr)
+        hat_no_l, _, yl_no_l, alpha_no_l = engine._forward_pair(sa_scaled, zeros_l)
+        mae_no_l = np.mean(np.abs(hat_no_l.astype(np.float64) - y_true_slices), axis=1)
+
+        norm_a_arr = np.sum(sa_scaled ** 2, axis=1) / float(max(sa_scaled.shape[1], 1))
+        if engine.xai_stats is not None:
+            ul_mean = engine.xai_stats["u_l_mean"]
+            ul_std = engine.xai_stats["u_l_std"]
+            ul_z = (sl_arr - ul_mean) / (ul_std + engine.eps)
+            norm_l_arr = np.sum(ul_z ** 2, axis=1) / float(max(ul_z.shape[1], 1))
+        else:
+            norm_l_arr = np.sum(sl_arr ** 2, axis=1) / float(max(sl_arr.shape[1], 1))
 
         stage_mae_by_key: dict[str, float] = {}
         stage_pred_by_key: dict[str, np.ndarray] = {}
         for k_i, st_norm in enumerate(stage_keys_present):
             pred_vec = sy_hat[k_i].astype(np.float64)
+            alpha_vec = s_alpha[k_i].astype(np.float64)
             raw_stage_pred_list.append(pred_vec)
             raw_stage_true_list.append(y_true)
             mae_val = float(np.mean(np.abs(pred_vec - y_true)))
             stage_mae_by_key[st_norm] = mae_val
             stage_pred_by_key[st_norm] = pred_vec
+
+            d_ya_vec = ya_no_a[k_i].astype(np.float64) - ya_base[k_i].astype(np.float64)
+            d_yl_vec = yl_no_l[k_i].astype(np.float64) - yl_base[k_i].astype(np.float64)
+            d_mae_a = float(mae_no_a[k_i] - base_mae_slices[k_i])
+            d_mae_l = float(mae_no_l[k_i] - base_mae_slices[k_i])
+            d_mae = float(0.5 * (d_mae_a + d_mae_l))
+            d_alpha_a = alpha_no_a[k_i].astype(np.float64) - alpha_vec
+            d_alpha_l = alpha_no_l[k_i].astype(np.float64) - alpha_vec
+            d_alpha = float(np.mean(0.5 * (d_alpha_a + d_alpha_l)))
 
             row_dict: dict[str, Any] = {
                 "session_key": key,
@@ -436,9 +469,21 @@ def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
                 "n_turns": len(by_stage[st_norm]),
                 "mae": mae_val,
                 "signed_bias": float(np.mean(pred_vec - y_true)),
+                "norm_a": float(norm_a_arr[k_i]),
+                "norm_l": float(norm_l_arr[k_i]),
+                "alpha_mean": float(np.mean(alpha_vec)),
+                "delta_y_acoustic": float(np.mean(d_ya_vec)),
+                "delta_y_linguistic": float(np.mean(d_yl_vec)),
+                "delta_mae_acoustic_zero": d_mae_a,
+                "delta_mae_linguistic_zero": d_mae_l,
+                "delta_mae": d_mae,
+                "delta_alpha_t": d_alpha,
             }
             for j, trait in enumerate(OCEAN_COLS):
                 row_dict[f"pred_{trait}"] = float(pred_vec[j])
+                row_dict[f"alpha_{trait}"] = float(alpha_vec[j])
+                row_dict[f"delta_ya_{trait}"] = float(d_ya_vec[j])
+                row_dict[f"delta_yl_{trait}"] = float(d_yl_vec[j])
             raw_stage_rows.append(row_dict)
 
         if all(st in stage_mae_by_key for st in stage_order):
@@ -448,6 +493,39 @@ def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
 
     raw_stage_df = pd.DataFrame(raw_stage_rows)
     stage_detail_csv = save_dataframe(eval_dir / "phase3_granularity_raw_stage_detail.csv", raw_stage_df)
+
+    stage_xai_rows: list[dict[str, Any]] = []
+    if not raw_stage_df.empty:
+        for st_norm in stage_order:
+            sub = raw_stage_df[raw_stage_df["stage"] == st_norm]
+            if sub.empty:
+                continue
+            rec_xai: dict[str, Any] = {
+                "stage": st_norm,
+                "n_slices": int(len(sub)),
+                "mae_mean": float(sub["mae"].mean()),
+                "mae_sd": float(sub["mae"].std()),
+                "norm_a_mean": float(sub["norm_a"].mean()),
+                "norm_a_median": float(sub["norm_a"].median()),
+                "norm_l_mean": float(sub["norm_l"].mean()),
+                "alpha_mean": float(sub["alpha_mean"].mean()),
+                "delta_y_acoustic": float(sub["delta_y_acoustic"].mean()),
+                "delta_y_linguistic": float(sub["delta_y_linguistic"].mean()),
+                "delta_mae_acoustic_zero": float(sub["delta_mae_acoustic_zero"].mean()),
+                "delta_mae_linguistic_zero": float(sub["delta_mae_linguistic_zero"].mean()),
+                "delta_mae": float(sub["delta_mae"].mean()),
+                "delta_alpha_t": float(sub["delta_alpha_t"].mean()),
+            }
+            for trait in OCEAN_COLS:
+                col = f"alpha_{trait}"
+                rec_xai[f"{col}_mean"] = float(sub[col].mean())
+                rec_xai[f"{col}_sd"] = float(sub[col].std())
+                rec_xai[f"delta_ya_{trait}"] = float(sub[f"delta_ya_{trait}"].mean())
+                rec_xai[f"delta_yl_{trait}"] = float(sub[f"delta_yl_{trait}"].mean())
+            stage_xai_rows.append(rec_xai)
+    stage_xai_df = pd.DataFrame(stage_xai_rows)
+    stage_xai_csv = save_dataframe(eval_dir / "phase3_granularity_stage_xai.csv", stage_xai_df)
+
     raw_stage_pred_mat = np.stack(raw_stage_pred_list, axis=0)
     raw_stage_true_mat = np.stack(raw_stage_true_list, axis=0)
     raw_stage_metrics = [
@@ -562,8 +640,13 @@ def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
             "artifacts": {
                 "summary_csv": str(out_csv),
                 "raw_stage_detail_csv": str(stage_detail_csv),
+                "stage_xai_csv": str(stage_xai_csv),
                 "session_5x5_raw_csv": str(corr_5x5_csv),
-                **plot_artifacts,
+                "granularity_errorbar_png": plot_artifacts["granularity_errorbar_png"],
+                "stage_distribution_png": plot_artifacts["stage_distribution_png"],
+                "stage_xai_png": plot_artifacts["stage_xai_png"],
+                "stage_zeroing_png": plot_artifacts.get("stage_zeroing_png", ""),
+                "session_5x5_raw_png": plot_artifacts["session_5x5_raw_png"],
             },
         },
     )
@@ -704,7 +787,7 @@ def run_loso(cfg: dict[str, Any] | None = None) -> Path:
         scaler_sha256=scaler_sha256,
         xai_stats_source="phase2_native_scores_jsonl",
         filter_mode=str(active_cfg["filter_mode"]),
-        extra = {
+        extra={
             "artifacts": {
                 "summary_csv": str(out_csv),
                 "influence_csv": str(inf_csv),
@@ -1091,4 +1174,4 @@ def main(arg: str = "all") -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main("granularity")

@@ -1,19 +1,66 @@
 {
-  "filter_mode": "include",
-  "user_keys": [
-    "abcde",
-    "cjy",
-    "jy",
-    "stephanie",
-    "test"
-  ],
-  "n_subjects": 5,
-  "n_user_turns": 155,
-  "n_readable_wavs": 153,
+  "filter_mode": "all",
+  "user_keys": [],
+  "n_subjects": 15,
+  "n_all_turns": 669,
+  "n_user_turns": 581,
+  "n_readable_wavs": 580,
+  "turn_type_counts": {
+    "user_turn": 581,
+    "greeting": 45,
+    "silence_nudge": 41,
+    "goodbye": 2
+  },
   "audio_quality_flag_counts": {
-    "ok": 121,
-    "unusually_long": 32,
-    "unknown": 2
+    "ok": 531,
+    "unusually_long": 49,
+    "unknown": 1
+  },
+  "duration_stats_sec": {
+    "median": 11.280000000000001,
+    "p10": 4.316000000000001,
+    "p90": 27.342000000000006,
+    "min": 0.88,
+    "max": 80.2,
+    "n_lt_2s": 15,
+    "n_gt_30s": 49
+  },
+  "artifact_gap_stats": {
+    "total_wav_missing": 1,
+    "total_scored_turns": 574,
+    "total_npz_files": 574,
+    "npz_minus_scored_turns": 0
+  },
+  "by_language": {
+    "en": {
+      "n_subjects": 11,
+      "n_user_turns": 440,
+      "n_long_turns": 35,
+      "mean_snr_db": 83.75711763724684,
+      "mean_lead_silence_sec": 2.5389806233246626,
+      "mean_tail_silence_sec": 1.2365923974761421
+    },
+    "zh": {
+      "n_subjects": 4,
+      "n_user_turns": 141,
+      "n_long_turns": 14,
+      "mean_snr_db": 68.25643147797362,
+      "mean_lead_silence_sec": 1.526676415506632,
+      "mean_tail_silence_sec": 1.399391454604649
+    }
+  },
+  "anomaly_counts": {
+    "gap_subjects": 6,
+    "wav_missing_or_unreadable": 1,
+    "short_turns": 16,
+    "long_turns": 49,
+    "tail_silence_ge_5s": 22,
+    "low_snr_lt_15db": 8,
+    "wav_without_transcript": 6,
+    "transcript_without_wav": 2,
+    "silence_nudge_with_transcript": 2,
+    "unexpected_turn_type": 0,
+    "scored_non_user_turn": 0
   },
   "phase2_trim_reference": {
     "speech_hold_sec": 2.5,
@@ -25,71 +72,119 @@
     "tail_alert_sec": 2.5
   },
   "snr_db": {
-    "median": 56.39815747419205,
-    "p10": 37.034294304248796,
-    "pct_below_15db": 0.0,
+    "median": 81.20406917689374,
+    "p10": 45.62291594517361,
+    "pct_below_15db": 1.3793103448275863,
     "note": "proxy p90-p10; can inflate on near-zero digital silence frames"
   },
   "silence_ratio_pct": {
     "denominator": "readable_wavs",
-    "median": 49.852796859666334,
-    "p90": 83.33807289229692,
-    "pct_above_50": 49.673202614379086
+    "median": 63.92045454545455,
+    "p90": 88.56007093964664,
+    "pct_above_50": 72.93103448275862
   },
   "silence_boundaries": {
-    "lead_median_sec": 1.57,
+    "lead_median_sec": 1.98,
     "lead_ratio_pct": {
-      "median": 5.824544582933846,
-      "p90": 28.694483464266522,
-      "pct_gt_20": 17.647058823529413,
-      "pct_gt_30": 9.15032679738562
+      "median": 17.741529068448187,
+      "p90": 58.255231641307596,
+      "pct_gt_20": 44.827586206896555,
+      "pct_gt_30": 33.96551724137931
     },
-    "interior_median_pct": 27.97807294960995,
-    "tail_median_sec": 0.5199999999999996,
-    "tail_p90_sec": 1.5339999999999996,
-    "trailing_median_sec": 0.5,
-    "n_tail_ge_2s": 11,
-    "n_tail_ge_5s": 4,
-    "pct_tail_ge_alert": 6.535947712418301,
-    "trim_candidate_median_sec": 0.11999999999999955,
+    "interior_median_pct": 33.82867132867133,
+    "tail_median_sec": 0.5499999999999989,
+    "tail_p90_sec": 3.753000000000001,
+    "trailing_median_sec": 0.52,
+    "n_tail_ge_2s": 105,
+    "n_tail_ge_5s": 22,
+    "pct_tail_ge_alert": 14.310344827586208,
+    "trim_candidate_median_sec": 0.1499999999999989,
     "tail_gt_pct": {
-      "gt_0_5s": 63.39869281045751,
-      "gt_1_0s": 13.725490196078432,
-      "gt_2_5s": 6.535947712418301
+      "gt_0_5s": 84.13793103448276,
+      "gt_1_0s": 26.379310344827587,
+      "gt_2_5s": 14.310344827586208
     },
     "residual_after_hypothetical_trim_pct": {
-      "gt_tail_guard": 9.15032679738562,
-      "gt_speech_hold": 2.6143790849673203
+      "gt_tail_guard": 18.448275862068968,
+      "gt_speech_hold": 4.310344827586207
     },
     "tail_alert_by_session": {
-      "abcde": {
-        "n_tail_ge_2s": 10,
-        "n_tail_ge_5s": 4,
-        "n_tail_alert": 9
+      "12121212": {
+        "n_tail_ge_2s": 4,
+        "n_tail_ge_5s": 0,
+        "n_tail_alert": 3
+      },
+      "1234": {
+        "n_tail_ge_2s": 3,
+        "n_tail_ge_5s": 0,
+        "n_tail_alert": 2
+      },
+      "99": {
+        "n_tail_ge_2s": 5,
+        "n_tail_ge_5s": 0,
+        "n_tail_alert": 3
+      },
+      "bfi-44": {
+        "n_tail_ge_2s": 20,
+        "n_tail_ge_5s": 6,
+        "n_tail_alert": 17
       },
       "cjy": {
         "n_tail_ge_2s": 1,
         "n_tail_ge_5s": 0,
         "n_tail_alert": 1
       },
-      "jy": {
-        "n_tail_ge_2s": 0,
-        "n_tail_ge_5s": 0,
-        "n_tail_alert": 0
+      "eric": {
+        "n_tail_ge_2s": 12,
+        "n_tail_ge_5s": 1,
+        "n_tail_alert": 9
+      },
+      "ihave100kinmybankaccount": {
+        "n_tail_ge_2s": 13,
+        "n_tail_ge_5s": 2,
+        "n_tail_alert": 8
+      },
+      "ivy": {
+        "n_tail_ge_2s": 8,
+        "n_tail_ge_5s": 2,
+        "n_tail_alert": 7
+      },
+      "lok_02": {
+        "n_tail_ge_2s": 10,
+        "n_tail_ge_5s": 4,
+        "n_tail_alert": 10
+      },
+      "louis": {
+        "n_tail_ge_2s": 15,
+        "n_tail_ge_5s": 3,
+        "n_tail_alert": 12
+      },
+      "m__lee": {
+        "n_tail_ge_2s": 2,
+        "n_tail_ge_5s": 2,
+        "n_tail_alert": 2
+      },
+      "participant00": {
+        "n_tail_ge_2s": 8,
+        "n_tail_ge_5s": 2,
+        "n_tail_alert": 6
       },
       "stephanie": {
         "n_tail_ge_2s": 0,
         "n_tail_ge_5s": 0,
         "n_tail_alert": 0
       },
-      "test": {
-        "n_tail_ge_2s": 0,
+      "ulala99": {
+        "n_tail_ge_2s": 1,
         "n_tail_ge_5s": 0,
-        "n_tail_alert": 0
+        "n_tail_alert": 1
+      },
+      "wayne": {
+        "n_tail_ge_2s": 3,
+        "n_tail_ge_5s": 0,
+        "n_tail_alert": 2
       }
     }
   },
-  "max_clip_ratio_pct": 0.052816901408450696,
-  "denoise_decision_hint": "keep_raw_primary_or_light_check_only",
-  "phase3_tail_trim_hint": "optional_tail_trim_check"
+  "max_clip_ratio_pct": 0.05820200573065903
 }

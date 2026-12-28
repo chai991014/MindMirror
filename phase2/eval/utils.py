@@ -52,8 +52,12 @@ def setup_logger(output_dir: str | Path, file_name: str) -> str:
 
 
 def read_json(path: str | Path) -> dict[str, Any]:
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+    p = resolve_repo_path(path)
+    if not p.exists():
+        return {}
+    with open(p, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return data if isinstance(data, dict) else {}
 
 
 def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
@@ -118,6 +122,7 @@ def load_phase2_subjects(
     filter_mode: str = "exclude",
     user_keys: list[str] | None = None,
     require_completed_questionnaire: bool = True,
+    require_completed_user_status: bool = True,
 ) -> list[dict[str, Any]]:
     db_path = resolve_repo_path(user_db_dir)
     if not db_path.exists():
@@ -153,6 +158,11 @@ def load_phase2_subjects(
         turn_rows = read_jsonl(t_path)
         turn_map = {str(r.get("turn_id", "")): r for r in turn_rows}
         user_meta = read_json(u_path) if u_path.exists() else {}
+
+        if require_completed_user_status:
+            user_status = str(user_meta.get("status") or "").strip().lower()
+            if user_status != "completed":
+                continue
 
         final_row = score_rows[-1]
         preds_by_model = final_row.get("predictions", {})

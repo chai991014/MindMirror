@@ -1,0 +1,4 @@
+[✓] LOSO evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\debug\evaluation\loso\phase3_loso_summary.csv
+[✓] Trim evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\debug\evaluation\trim_eval\phase3_trim_paired_summary.csv
+[✓] XAI share evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\debug\evaluation\xai_share\phase3_xai_share_by_trait.csv
+[✓] XAI zeroing evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\debug\evaluation\xai_zeroing\phase3_xai_zeroing_summary.csv

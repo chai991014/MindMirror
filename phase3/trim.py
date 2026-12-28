@@ -33,16 +33,16 @@ CONFIG: dict[str, Any] = {
     "ckpt_dir": DEFAULT_PHASE1_CKPT_DIR,
     "scaler_filename": "acoustic_scaler.joblib",
     "expected_scaler_sha256": None,
-    "filter_mode": "include",  # formal run; switch to "include" for debug
-    "user_keys": ["abcde", "cjy", "jy", "stephanie", "test"],
+    "filter_mode": "all",  # [all, include, exclude]
+    "user_keys": [],
     "require_completed_questionnaire": True,
+    "require_completed_user_status": True,
     "require_complete_mirrornet": True,
     "variants": ["raw", "tail_trimmed", "head_tail_trimmed"],
     "extract_features": True,
     "linguistic_model_name": "intfloat/multilingual-e5-base",
     "device": None,  # None -> auto cuda/cpu inside MultimodalFeatureExtractor
     "text_max_length": 512,
-    # Audio boundary & guardrails (aligned with Phase 2 EDA)
     "min_audio_sec": 0.5,
     "frame_ms": 25.0,
     "hop_ms": 10.0,
@@ -326,6 +326,7 @@ def run_trim_and_extract_variant(
         filter_mode=str(active_cfg["filter_mode"]),
         user_keys=active_cfg["user_keys"],
         require_completed_questionnaire=bool(active_cfg["require_completed_questionnaire"]),
+        require_completed_user_status=bool(cfg.get("require_completed_user_status", True)),
         require_complete_mirrornet=bool(active_cfg["require_complete_mirrornet"]),
     )
     if not subjects:

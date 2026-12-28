@@ -1,67 +1,77 @@
 {
-  "n_subjects": 5,
+  "n_subjects": 15,
   "session_keys": [
-    "abcde",
+    "12121212",
+    "1234",
+    "99",
+    "bfi-44",
     "cjy",
-    "jy",
+    "eric",
+    "ihave100kinmybankaccount",
+    "ivy",
+    "lok_02",
+    "louis",
+    "m__lee",
+    "participant00",
     "stephanie",
-    "test"
+    "ulala99",
+    "wayne"
   ],
   "scoring_mode": "dual_model_cumulative",
   "t_feat_ms": {
-    "n": 151,
-    "mean": 212.23745695364238,
-    "median": 156.623,
-    "p95": 490.004
+    "n": 574,
+    "mean": 157.09295818815332,
+    "median": 132.4195,
+    "p95": 342.0445
   },
   "t_inf_ms_dual_model": {
-    "n": 151,
-    "mean": 4.853172185430464,
-    "median": 3.825,
-    "p95": 5.2775
+    "n": 574,
+    "mean": 5.850064459930313,
+    "median": 5.085,
+    "p95": 10.45135
   },
   "latencies_ms": {
     "mirrornet": {
-      "n": 151,
-      "mean": 2.2341986754966885,
-      "median": 1.324,
-      "p95": 2.6845
+      "n": 574,
+      "mean": 2.100614982578397,
+      "median": 1.582,
+      "p95": 3.54935
     },
     "unimodal_acoustic_lgbm": {
-      "n": 151,
-      "mean": 2.4869006622516556,
-      "median": 2.337,
-      "p95": 2.569
+      "n": 574,
+      "mean": 3.727418118466898,
+      "median": 3.035,
+      "p95": 8.082699999999999
     }
   },
   "t_total_ms_dual_model": {
-    "n": 151,
-    "mean": 217.0906291390729,
-    "median": 160.355,
-    "p95": 493.6895
+    "n": 574,
+    "mean": 162.9430226480836,
+    "median": 138.5865,
+    "p95": 349.21650000000005
   },
   "rtf_cumulative": {
-    "n": 151,
-    "mean": 0.0018680163717368242,
-    "median": 0.0006513559597271842,
-    "p95": 0.007109805966767123
+    "n": 574,
+    "mean": 0.0015869025639605211,
+    "median": 0.0005645682190727587,
+    "p95": 0.005950986722245784
   },
   "model_summaries": {
     "mirrornet": {
-      "n_subjects": 5,
+      "n_subjects": 15,
       "display_name": "MirrorNet",
-      "mean_mae": 0.23583689332008362,
-      "mean_signed_bias": -0.23583689332008362,
-      "mean_pearson_r": -0.15413904190063477,
-      "mean_std_ratio": 1.2586079135126425
+      "mean_mae": 0.2485645055770874,
+      "mean_signed_bias": -0.24149781465530396,
+      "mean_pearson_r": 0.12537228912115098,
+      "mean_std_ratio": 0.5739870003172076
     },
     "unimodal_acoustic_lgbm": {
-      "n_subjects": 5,
+      "n_subjects": 15,
       "display_name": "Unimodal Acoustic (LightGBM)",
-      "mean_mae": 0.20448255836963652,
-      "mean_signed_bias": -0.20448255836963652,
-      "mean_pearson_r": 0.12297402620315552,
-      "mean_std_ratio": 0.975648939714643
+      "mean_mae": 0.18862031996250153,
+      "mean_signed_bias": -0.17427081912755965,
+      "mean_pearson_r": 0.3444434732198715,
+      "mean_std_ratio": 0.4350954113817167
     }
   }
 }

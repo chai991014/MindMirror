@@ -409,10 +409,11 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
         return ok
 
     async def _finalize_goodbye_after_playback(self) -> None:
+        completed_written = False
         try:
             deadline = time.monotonic() + 30.0
             saw_goodbye_audio = False
-            while not self._closed and time.monotonic() < deadline:
+            while time.monotonic() < deadline:
                 now_ts = time.monotonic()
                 if not self._awaiting_goodbye_audio:
                     saw_goodbye_audio = True
@@ -427,9 +428,6 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
                         break
                 await asyncio.sleep(0.2)
 
-            if self._closed:
-                return
-
             if not saw_goodbye_audio and self._goodbye_turn_completed:
                 print(
                     f"[SESSION_COMPLETE] warning: goodbye completed without observed audio "
@@ -440,8 +438,8 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             target_turn_id = self._last_scored_turn_id
             if target_turn_id and self._session_key:
                 scores_path = str(user_log_path(self._session_key, "scores.jsonl"))
-                score_deadline = time.monotonic() + 15.0
-                while not self._closed and time.monotonic() < score_deadline:
+                score_deadline = time.monotonic() + 2.5
+                while time.monotonic() < score_deadline:
                     found = await asyncio.to_thread(
                         _has_scored_turn_sync,
                         scores_path,
@@ -454,12 +452,21 @@ class LiveGeminiStreamHandler(AsyncStreamHandler):
             if self._session_key:
                 set_user_status(self._session_key, "completed")
                 clear_conversation_lease(self._session_key, self._client_session_id)
+                completed_written = True
             print(
                 f"[SESSION_COMPLETE] key={self._session_key} sid={self._client_session_id}",
                 flush=True,
             )
         except asyncio.CancelledError:
             return
+        finally:
+            if self._session_key and not completed_written:
+                set_user_status(self._session_key, "completed")
+                clear_conversation_lease(self._session_key, self._client_session_id)
+                print(
+                    f"[SESSION_COMPLETE_FALLBACK] key={self._session_key} sid={self._client_session_id}",
+                    flush = True,
+                )
 
     async def _ensure_session(self, allow_reopen_without_lease: bool = False) -> None:
         if self._closed or self._shutting_down:

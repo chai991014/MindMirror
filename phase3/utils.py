@@ -201,6 +201,7 @@ def load_phase3_subjects(
     filter_mode: str = "exclude",
     user_keys: list[str] | None = None,
     require_completed_questionnaire: bool = True,
+    require_completed_user_status: bool = True,
     require_complete_mirrornet: bool = True,
 ) -> list[dict[str, Any]]:
     db_path = resolve_repo_path(user_db_dir)
@@ -237,6 +238,11 @@ def load_phase3_subjects(
         turn_rows = read_jsonl(t_path)
         turn_map = load_turns_map(t_path)
         user_meta = read_json(u_path) if u_path.exists() else {}
+
+        if require_completed_user_status:
+            user_status = str(user_meta.get("status") or "").strip().lower()
+            if user_status != "completed":
+                continue
 
         valid_rows = [
             r for r in score_rows

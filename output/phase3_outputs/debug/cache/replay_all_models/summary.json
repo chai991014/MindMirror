@@ -1,18 +1,18 @@
 {
   "mode": "replay",
-  "checkpoint_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt",
+  "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt",
   "checkpoint_sha256": "aed3ead3ccfe89c4c3f78f480584a030a92d1b9eede377d4bb32082fea27551f",
   "feature_subdir": "features",
   "model_artifacts": {
     "unimodal_acoustic_lgbm": {
       "display_name": "Unimodal Acoustic (LightGBM)",
-      "checkpoint_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\unimodal_acoustic_lgbm.pkl",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\unimodal_acoustic_lgbm.pkl",
       "checkpoint_sha256": "059ee3b0555c15fa93c7b51af48a3587097ec3970ea9ab80faafd1448a48a586",
       "loaded": true
     },
     "unimodal_linguistic_lgbm": {
       "display_name": "Unimodal Linguistic (LightGBM)",
-      "checkpoint_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\unimodal_linguistic_lgbm.pkl",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\unimodal_linguistic_lgbm.pkl",
       "checkpoint_sha256": "1b73b5a44cd648dc411a5d44b1954cc78f3bfb2acf3695d67f0f805dc9e7c7cf",
       "loaded": true
     },
@@ -24,19 +24,19 @@
     },
     "early_concat_xgb": {
       "display_name": "Early Concatenation Feature Tree (XGBoost)",
-      "checkpoint_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\early_concat_xgb.pkl",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\early_concat_xgb.pkl",
       "checkpoint_sha256": "2f45b226e4bac95004116c7175b5c7c0bf332aa880018f11c78365fed4a11664",
       "loaded": true
     },
     "bottleneck_mlp": {
       "display_name": "Acoustic-Lexical Bottleneck MLP",
-      "checkpoint_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\bottleneck_mlp.pt",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\bottleneck_mlp.pt",
       "checkpoint_sha256": "c85a231a3737398220c1ae6136e778e016d487812a0acb84e6f3b16e04207c1f",
       "loaded": true
     },
     "mirrornet": {
       "display_name": "MirrorNet (Proposed)",
-      "checkpoint_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt",
       "checkpoint_sha256": "aed3ead3ccfe89c4c3f78f480584a030a92d1b9eede377d4bb32082fea27551f",
       "loaded": true
     }
@@ -44,41 +44,41 @@
   "min_valid_turn_sec": 2.0,
   "scoring_mode": "cumulative",
   "share_diagnostics": {
-    "z_max_abs": 9.57560920715332,
-    "z_p99_abs": 6.080409035682649,
-    "mean_norm_a": 2.0120770931243896,
-    "mean_norm_l": 0.7650077939033508,
+    "z_max_abs": 92.43533325195312,
+    "z_p99_abs": 6.263446807861328,
+    "mean_norm_a": 5.558518886566162,
+    "mean_norm_l": 0.4762752950191498,
     "per_trait": {
       "openness": {
-        "mean_alpha_t": 0.3807956576347351,
-        "acoustic_share_pct": 61.39018630981445,
-        "linguistic_share_pct": 38.60981369018555
+        "mean_alpha_t": 0.4333513677120209,
+        "acoustic_share_pct": 79.40602111816406,
+        "linguistic_share_pct": 20.593978881835938
       },
       "conscientiousness": {
-        "mean_alpha_t": 0.33329829573631287,
-        "acoustic_share_pct": 56.6832389831543,
-        "linguistic_share_pct": 43.3167610168457
+        "mean_alpha_t": 0.35280171036720276,
+        "acoustic_share_pct": 74.94596862792969,
+        "linguistic_share_pct": 25.054031372070312
       },
       "extraversion": {
-        "mean_alpha_t": 0.3222041726112366,
-        "acoustic_share_pct": 55.46216583251953,
-        "linguistic_share_pct": 44.53783416748047
+        "mean_alpha_t": 0.3457900881767273,
+        "acoustic_share_pct": 73.97936248779297,
+        "linguistic_share_pct": 26.02063751220703
       },
       "agreeableness": {
-        "mean_alpha_t": 0.33899950981140137,
-        "acoustic_share_pct": 57.3271598815918,
-        "linguistic_share_pct": 42.6728401184082
+        "mean_alpha_t": 0.39133498072624207,
+        "acoustic_share_pct": 76.9202651977539,
+        "linguistic_share_pct": 23.079734802246094
       },
       "neuroticism": {
-        "mean_alpha_t": 0.348245233297348,
-        "acoustic_share_pct": 58.24738693237305,
-        "linguistic_share_pct": 41.75261306762695
+        "mean_alpha_t": 0.3553766906261444,
+        "acoustic_share_pct": 75.09455871582031,
+        "linguistic_share_pct": 24.905441284179688
       }
     },
     "overall": {
-      "mean_alpha_t": 0.3447085738182068,
-      "acoustic_share_pct": 57.822027587890624,
-      "linguistic_share_pct": 42.177972412109376
+      "mean_alpha_t": 0.37573096752166746,
+      "acoustic_share_pct": 76.0692352294922,
+      "linguistic_share_pct": 23.930764770507814
     }
   },
   "models_evaluated": [

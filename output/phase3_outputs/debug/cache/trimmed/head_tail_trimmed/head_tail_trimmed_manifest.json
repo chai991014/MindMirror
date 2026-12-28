@@ -1,7 +1,7 @@
 {
-  "created_at_utc": "2026-12-28T08:04:33.775335+00:00",
+  "created_at_utc": "2026-12-28T19:46:15.312104+00:00",
   "mode": "trim_and_extract_head_tail_trimmed",
-  "filter_mode": "include",
+  "filter_mode": "all",
   "trim_mode": "head_tail_trimmed",
   "tail_guard_sec": 0.4,
   "fallback_count": 0,
@@ -12,10 +12,10 @@
     "agreeableness",
     "neuroticism"
   ],
-  "n_subjects": 5,
-  "n_turns_used": 151,
+  "n_subjects": 15,
+  "n_turns_used": 574,
   "missing_npz_count": 0,
-  "scaler_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
+  "scaler_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
   "scaler_sha256": "971a8112d5a324b2c6bb5da55611e2f51323d75e553fe8413e554de1cb1cb07a",
   "xai_stats_source": "phase2_multimodal_feature_extractor",
   "input_clip": null,
@@ -37,21 +37,21 @@
     "tail_guard_sec": 0.4,
     "head_guard_sec": 0.25,
     "min_audio_sec": 0.5,
-    "n_turns_total": 151,
+    "n_turns_total": 574,
     "n_missing_wav": 0,
     "n_missing_npz": 0,
     "fallback_count": 0,
     "fallback_rate_pct": 0.0,
-    "total_orig_sec": 2866.2599999999998,
-    "total_trimmed_sec": 2612.21,
-    "total_removed_sec": 254.04999999999995,
-    "median_removed_sec": 1.6099999999999994,
-    "p90_removed_sec": 3.3599999999999994
+    "total_orig_sec": 8036.5199999999995,
+    "total_trimmed_sec": 6279.609999999999,
+    "total_removed_sec": 1756.9099999999999,
+    "median_removed_sec": 2.4399999999999995,
+    "p90_removed_sec": 6.844
   },
   "artifacts": {
-    "audio_dir": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\head_tail_trimmed\\audio",
-    "features_dir": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\head_tail_trimmed\\features",
-    "trim_records_jsonl": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\head_tail_trimmed\\trim_records.jsonl",
-    "trim_summary_json": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\head_tail_trimmed\\trim_summary.json"
+    "audio_dir": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\head_tail_trimmed\\audio",
+    "features_dir": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\head_tail_trimmed\\features",
+    "trim_records_jsonl": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\head_tail_trimmed\\trim_records.jsonl",
+    "trim_summary_json": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\cache\\trimmed\\head_tail_trimmed\\trim_summary.json"
   }
 }

@@ -25,12 +25,10 @@ from utils import (
 CONFIG: dict[str, Any] = {
     "user_db_dir": DEFAULT_USER_DB_DIR,
     "output_dir": DEFAULT_EVAL_OUTPUT_DIR,
-    # Dev/test batch (N=5):
-    #   Testing -> filter_mode="include", user_keys=["abcde", "cjy", "jy", "stephanie", "test"]
-    #   Formal  -> filter_mode="exclude", user_keys=["abcde", "cjy", "jy", "stephanie", "test"]
-    "filter_mode": "include",
-    "user_keys": ["abcde", "cjy", "jy", "stephanie", "test"],
+    "filter_mode": "all",  # [all, include, exclude]
+    "user_keys": [],
     "require_completed_questionnaire": True,
+    "require_completed_user_status": True,
     "models": [
         ("mirrornet", "pred_mirrornet", "MirrorNet"),
         ("unimodal_acoustic_lgbm", "pred_acoustic_lgbm", "Unimodal Acoustic (LightGBM)"),
@@ -197,6 +195,7 @@ def run() -> None:
         filter_mode=CONFIG["filter_mode"],
         user_keys=CONFIG["user_keys"],
         require_completed_questionnaire=CONFIG["require_completed_questionnaire"],
+        require_completed_user_status=CONFIG["require_completed_user_status"],
     )
     if not subjects:
         raise RuntimeError("No valid Phase 2 subjects matched the filter criteria.")

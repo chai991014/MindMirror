@@ -214,7 +214,7 @@ def _save_granularity_plots(
         axes[0].set_title("TAT Stage MAE (raw slice)")
         axes[0].set_xlabel(
             f"Boxplot + Mean ± SD | pred ICC(3,1)={pred_icc_txt}, MAE ICC(3,1)={mae_icc_txt}",
-            fontsize = 8.5,
+            fontsize=8.5,
         )
         axes[0].grid(axis="y", linestyle="--", alpha=0.4)
         axes[0].legend(frameon=False, fontsize=8.5)
@@ -233,6 +233,144 @@ def _save_granularity_plots(
         fig.savefig(dist_path, bbox_inches="tight")
         plt.close(fig)
         artifacts["stage_distribution_png"] = str(dist_path)
+
+        # 2b. Stage-wise XAI: trait alpha_t trajectories + acoustic norm_a context
+        if all(f"alpha_{t}" in raw_stage_df.columns for t in OCEAN_COLS):
+            fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.4), dpi=dpi)
+            sx = np.arange(len(stage_order))
+            for trait in OCEAN_COLS:
+                col = f"alpha_{trait}"
+                means_t = np.array(
+                    [
+                        float(raw_stage_df.loc[raw_stage_df["stage"] == st, col].mean())
+                        if not raw_stage_df.loc[raw_stage_df["stage"] == st, col].empty
+                        else np.nan
+                        for st in stage_order
+                    ],
+                    dtype=np.float64,
+                )
+                sds_t = np.array(
+                    [
+                        float(raw_stage_df.loc[raw_stage_df["stage"] == st, col].std())
+                        if not raw_stage_df.loc[raw_stage_df["stage"] == st, col].empty
+                        else np.nan
+                        for st in stage_order
+                    ],
+                    dtype=np.float64,
+                )
+                axes[0].errorbar(sx, means_t, yerr=sds_t, marker="o", capsize=3, label=trait[:1].upper())
+            axes[0].set_xticks(sx)
+            axes[0].set_xticklabels(stage_order)
+            axes[0].set_ylabel("Gate α_t (Mean ± SD)")
+            axes[0].set_title("Stage-Wise Gate α_t by Trait (TAT Diagnostic)")
+            axes[0].grid(True, linestyle="--", alpha=0.4)
+            axes[0].legend(frameon=False, fontsize=8.5, ncol=5)
+
+            if "norm_a" in raw_stage_df.columns:
+                norm_means = np.array(
+                    [
+                        float(raw_stage_df.loc[raw_stage_df["stage"] == st, "norm_a"].mean())
+                        if not raw_stage_df.loc[raw_stage_df["stage"] == st, "norm_a"].empty
+                        else np.nan
+                        for st in stage_order
+                    ],
+                    dtype=np.float64,
+                )
+                axes[1].bar(sx, norm_means, width=0.55)
+                axes[1].set_xticks(sx)
+                axes[1].set_xticklabels(stage_order)
+                axes[1].set_ylabel("Mean Standardised Acoustic Norm")
+                axes[1].set_title("Stage-Wise Acoustic Norm Drift Context")
+                axes[1].grid(axis="y", linestyle="--", alpha=0.4)
+            else:
+                axes[1].set_visible(False)
+
+            fig.tight_layout()
+            xai_stage_path = eval_dir / "phase3_stage_xai_diagnostics.png"
+            fig.savefig(xai_stage_path, bbox_inches="tight")
+            plt.close(fig)
+            artifacts["stage_xai_png"] = str(xai_stage_path)
+
+            if {"delta_y_acoustic", "delta_mae_acoustic_zero"}.issubset(raw_stage_df.columns):
+                dya_means = np.array(
+                    [
+                        float(raw_stage_df.loc[raw_stage_df["stage"] == st, "delta_y_acoustic"].mean())
+                        if not raw_stage_df.loc[raw_stage_df["stage"] == st, "delta_y_acoustic"].empty
+                        else np.nan
+                        for st in stage_order
+                    ],
+                    dtype=np.float64,
+                )
+                dmae_means = np.array(
+                    [
+                        float(raw_stage_df.loc[raw_stage_df["stage"] == st, "delta_mae_acoustic_zero"].mean())
+                        if not raw_stage_df.loc[raw_stage_df["stage"] == st, "delta_mae_acoustic_zero"].empty
+                        else np.nan
+                        for st in stage_order
+                    ],
+                    dtype=np.float64,
+                )
+                fig, axes = plt.subplots(1, 2, figsize=(12.6, 4.8), dpi=dpi)
+                w = 0.34
+                axes[0].bar(sx - w / 2, dya_means, width=w, label="Δy_A (zero acoustic)")
+                axes[0].bar(sx + w / 2, dmae_means, width=w, label="ΔMAE (zero acoustic)")
+                axes[0].axhline(0.0, color="black", linewidth=0.9)
+                axes[0].set_xticks(sx)
+                axes[0].set_xticklabels(stage_order)
+                axes[0].set_ylabel("Perturbation Delta")
+                axes[0].set_title("Stage-Wise Acoustic Zeroing Summary", pad=26)
+                y_min = min(float(np.nanmin(dmae_means)), 0.0)
+                y_max = max(float(np.nanmax(dya_means)), 0.0)
+                axes[0].set_ylim(y_min * 1.15 if y_min < 0 else -0.05, y_max * 1.18 if y_max > 0 else 0.05)
+                axes[0].grid(axis="y", linestyle="--", alpha=0.4)
+                axes[0].legend(
+                    frameon=False,
+                    fontsize=8.5,
+                    ncol=2,
+                    loc="lower center",
+                    bbox_to_anchor=(0.5, 1.01),
+                )
+
+                trait_cols = [f"delta_ya_{t}" for t in OCEAN_COLS if f"delta_ya_{t}" in raw_stage_df.columns]
+                if len(trait_cols) == len(OCEAN_COLS):
+                    hm = np.array(
+                        [
+                            [
+                                float(raw_stage_df.loc[raw_stage_df["stage"] == st, c].mean())
+                                if not raw_stage_df.loc[raw_stage_df["stage"] == st, c].empty
+                                else np.nan
+                                for st in stage_order
+                            ]
+                            for c in trait_cols
+                        ],
+                        dtype=np.float64,
+                    )
+                    abs_max = max(float(np.nanmax(np.abs(hm))) if np.any(np.isfinite(hm)) else 0.5, 0.05)
+                    im = axes[1].imshow(hm, cmap="RdBu_r", vmin=-abs_max, vmax=abs_max, aspect="equal")
+                    axes[1].set_xticks(sx)
+                    axes[1].set_xticklabels(stage_order)
+                    axes[1].set_yticks(np.arange(len(OCEAN_COLS)))
+                    axes[1].set_yticklabels([t[:1].upper() for t in OCEAN_COLS])
+                    axes[1].set_title("Mean Δy_A by Trait & Stage", pad=26)
+                    for i in range(hm.shape[0]):
+                        for j in range(hm.shape[1]):
+                            val = float(hm[i, j])
+                            if np.isfinite(val):
+                                axes[1].text(
+                                    j, i, f"{val:+.2f}",
+                                    ha="center", va="center", fontsize=8.0,
+                                    color="white" if abs(val) > abs_max * 0.55 else "black",
+                                )
+                    fig.colorbar(im, ax=axes[1], fraction=0.046, pad=0.04)
+                else:
+                    axes[1].set_visible(False)
+
+                fig.subplots_adjust(wspace=0.28)
+                fig.tight_layout()
+                zero_path = eval_dir / "phase3_stage_zeroing.png"
+                fig.savefig(zero_path, bbox_inches="tight")
+                plt.close(fig)
+                artifacts["stage_zeroing_png"] = str(zero_path)
 
     # 3. Session-level 5x5 Pearson r heatmap (subject-level validity)
     arr = corr_5x5_session.to_numpy(dtype=np.float64)

@@ -34,10 +34,11 @@ CONFIG: dict[str, Any] = {
     "user_db_dir": DEFAULT_USER_DB_DIR,
     "ckpt_dir": DEFAULT_PHASE1_CKPT_DIR,
     "cache_dir": DEFAULT_PHASE3_CACHE_DIR,
-    "filter_mode": "include",                   # include / exclude
-    "user_keys": ["abcde", "cjy", "jy", "stephanie", "test"],
-    "trim_variant": "raw",                      # raw | tail_trimmed | head_tail_trimmed
+    "filter_mode": "all",   # [all, include, exclude]
+    "user_keys": [],
+    "trim_variant": "raw",  # [raw, tail_trimmed, head_tail_trimmed]
     "require_completed_questionnaire": True,
+    "require_completed_user_status": True,
     "require_complete_mirrornet": True,
     "min_valid_turn_sec": 2.0,
     "scaler_filename": "acoustic_scaler.joblib",
@@ -585,6 +586,7 @@ class InferenceEngine:
             filter_mode=self.cfg["filter_mode"],
             user_keys=self.cfg["user_keys"],
             require_completed_questionnaire=self.cfg["require_completed_questionnaire"],
+            require_completed_user_status=bool(self.cfg.get("require_completed_user_status", True)),
             require_complete_mirrornet=self.cfg["require_complete_mirrornet"],
         )
         if not subjects:

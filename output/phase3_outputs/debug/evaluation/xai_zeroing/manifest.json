@@ -1,7 +1,7 @@
 {
-  "created_at_utc": "2026-12-28T11:46:25.910169+00:00",
+  "created_at_utc": "2026-12-28T19:49:22.248001+00:00",
   "mode": "eval_xai_zeroing",
-  "filter_mode": "include",
+  "filter_mode": "all",
   "trim_mode": "none",
   "tail_guard_sec": null,
   "fallback_count": 0,
@@ -12,10 +12,10 @@
     "agreeableness",
     "neuroticism"
   ],
-  "n_subjects": 5,
-  "n_turns_used": 151,
+  "n_subjects": 15,
+  "n_turns_used": 574,
   "missing_npz_count": 0,
-  "scaler_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
+  "scaler_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
   "scaler_sha256": "971a8112d5a324b2c6bb5da55611e2f51323d75e553fe8413e554de1cb1cb07a",
   "xai_stats_source": "checkpoint:mirrornet.pt:xai_stats",
   "input_clip": null,
@@ -24,8 +24,8 @@
     1.0
   ],
   "artifacts": {
-    "zeroing_csv": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\xai_zeroing\\phase3_xai_zeroing_summary.csv",
-    "vs_phase1_csv": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\xai_zeroing\\phase3_xai_zeroing_vs_phase1.csv",
-    "vs_phase1_png": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\xai_zeroing\\phase3_xai_zeroing_p1_vs_p3.png"
+    "zeroing_csv": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\xai_zeroing\\phase3_xai_zeroing_summary.csv",
+    "vs_phase1_csv": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\xai_zeroing\\phase3_xai_zeroing_vs_phase1.csv",
+    "vs_phase1_png": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase3_outputs\\debug\\evaluation\\xai_zeroing\\phase3_xai_zeroing_p1_vs_p3.png"
   }
 }
