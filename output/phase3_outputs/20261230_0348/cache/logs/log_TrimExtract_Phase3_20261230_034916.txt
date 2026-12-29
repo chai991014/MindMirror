@@ -1,0 +1,3 @@
+[✓] Phase 3 trim+extract (raw) -> C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\cache\trimmed\raw | removed=0.0s | fallbacks=0
+[✓] Phase 3 trim+extract (tail_trimmed) -> C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\cache\trimmed\tail_trimmed | removed=734.6s | fallbacks=0
+[✓] Phase 3 trim+extract (head_tail_trimmed) -> C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\cache\trimmed\head_tail_trimmed | removed=2366.6s | fallbacks=0

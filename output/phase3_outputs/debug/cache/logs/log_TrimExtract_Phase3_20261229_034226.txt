@@ -1,3 +1,0 @@
-[✓] Phase 3 trim+extract (raw) -> C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\debug\cache\trimmed\raw | removed=0.0s | fallbacks=0
-[✓] Phase 3 trim+extract (tail_trimmed) -> C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\debug\cache\trimmed\tail_trimmed | removed=508.3s | fallbacks=0
-[✓] Phase 3 trim+extract (head_tail_trimmed) -> C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\debug\cache\trimmed\head_tail_trimmed | removed=1756.9s | fallbacks=0

@@ -1,0 +1,18 @@
+{
+  "input_clip": null,
+  "xai_stats_source": "checkpoint:mirrornet.pt:xai_stats",
+  "scaler_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
+  "scaler_sha256": "971a8112d5a324b2c6bb5da55611e2f51323d75e553fe8413e554de1cb1cb07a",
+  "n_subjects": 20,
+  "n_turns_used": 775,
+  "missing_npz_count": 0,
+  "z_max_abs": 92.43533325195312,
+  "z_p99_abs": 6.221714019775391,
+  "mean_norm_a": 4.735690116882324,
+  "mean_norm_l": 0.547106921672821,
+  "overall": {
+    "mean_alpha_t": 0.3781552314758301,
+    "acoustic_share_pct": 73.16116333007812,
+    "linguistic_share_pct": 26.838836669921875
+  }
+}

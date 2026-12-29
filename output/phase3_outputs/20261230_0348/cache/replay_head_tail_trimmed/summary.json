@@ -1,0 +1,99 @@
+{
+  "mode": "replay_variant",
+  "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt",
+  "checkpoint_sha256": "aed3ead3ccfe89c4c3f78f480584a030a92d1b9eede377d4bb32082fea27551f",
+  "feature_subdir": "features",
+  "model_artifacts": {
+    "unimodal_acoustic_lgbm": {
+      "display_name": "Unimodal Acoustic (LightGBM)",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\unimodal_acoustic_lgbm.pkl",
+      "checkpoint_sha256": "059ee3b0555c15fa93c7b51af48a3587097ec3970ea9ab80faafd1448a48a586",
+      "loaded": true
+    },
+    "unimodal_linguistic_lgbm": {
+      "display_name": "Unimodal Linguistic (LightGBM)",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\unimodal_linguistic_lgbm.pkl",
+      "checkpoint_sha256": "1b73b5a44cd648dc411a5d44b1954cc78f3bfb2acf3695d67f0f805dc9e7c7cf",
+      "loaded": true
+    },
+    "decision_late_fusion": {
+      "display_name": "Decision-Level Late Fusion (0.5 A + 0.5 L)",
+      "checkpoint_path": null,
+      "checkpoint_sha256": null,
+      "loaded": true
+    },
+    "early_concat_xgb": {
+      "display_name": "Early Concatenation Feature Tree (XGBoost)",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\early_concat_xgb.pkl",
+      "checkpoint_sha256": "2f45b226e4bac95004116c7175b5c7c0bf332aa880018f11c78365fed4a11664",
+      "loaded": true
+    },
+    "bottleneck_mlp": {
+      "display_name": "Acoustic-Lexical Bottleneck MLP",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\bottleneck_mlp.pt",
+      "checkpoint_sha256": "c85a231a3737398220c1ae6136e778e016d487812a0acb84e6f3b16e04207c1f",
+      "loaded": true
+    },
+    "mirrornet": {
+      "display_name": "MirrorNet (Proposed)",
+      "checkpoint_path": "C:\\Users\\JY\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\mirrornet.pt",
+      "checkpoint_sha256": "aed3ead3ccfe89c4c3f78f480584a030a92d1b9eede377d4bb32082fea27551f",
+      "loaded": true
+    }
+  },
+  "min_valid_turn_sec": 2.0,
+  "share_diagnostics": {
+    "z_max_abs": 174.8849639892578,
+    "z_p99_abs": 5.746664524078369,
+    "mean_norm_a": 3.665102481842041,
+    "mean_norm_l": 4.633518218994141,
+    "per_trait": {
+      "openness": {
+        "mean_alpha_t": 0.40843355655670166,
+        "acoustic_share_pct": 25.99275779724121,
+        "linguistic_share_pct": 74.00724220275879
+      },
+      "conscientiousness": {
+        "mean_alpha_t": 0.427217572927475,
+        "acoustic_share_pct": 27.060407638549805,
+        "linguistic_share_pct": 72.9395923614502
+      },
+      "extraversion": {
+        "mean_alpha_t": 0.4848310053348541,
+        "acoustic_share_pct": 31.630857467651367,
+        "linguistic_share_pct": 68.36914253234863
+      },
+      "agreeableness": {
+        "mean_alpha_t": 0.34664231538772583,
+        "acoustic_share_pct": 21.77886390686035,
+        "linguistic_share_pct": 78.22113609313965
+      },
+      "neuroticism": {
+        "mean_alpha_t": 0.3432530462741852,
+        "acoustic_share_pct": 21.456844329833984,
+        "linguistic_share_pct": 78.54315567016602
+      }
+    },
+    "overall": {
+      "mean_alpha_t": 0.40207549929618835,
+      "acoustic_share_pct": 25.583946228027344,
+      "linguistic_share_pct": 74.41605377197266
+    }
+  },
+  "trim_summary": {
+    "trim_mode": "head_tail_trimmed",
+    "tail_guard_sec": 0.4,
+    "head_guard_sec": 0.25,
+    "min_audio_sec": 0.5,
+    "n_turns_total": 775,
+    "n_missing_wav": 0,
+    "n_missing_npz": 0,
+    "fallback_count": 0,
+    "fallback_rate_pct": 0.0,
+    "total_orig_sec": 10805.66,
+    "total_trimmed_sec": 8439.06,
+    "total_removed_sec": 2366.6,
+    "median_removed_sec": 2.3500000000000005,
+    "p90_removed_sec": 6.812000000000001
+  }
+}

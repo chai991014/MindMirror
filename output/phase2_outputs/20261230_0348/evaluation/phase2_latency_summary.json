@@ -1,0 +1,82 @@
+{
+  "n_subjects": 20,
+  "session_keys": [
+    "106967",
+    "12121212",
+    "1234",
+    "99",
+    "alex",
+    "bfi-44",
+    "cjy",
+    "eric",
+    "ihave100kinmybankaccount",
+    "ivy",
+    "kahhye",
+    "lok_02",
+    "louis",
+    "m__lee",
+    "participant00",
+    "stephanie",
+    "ulala99",
+    "wayne",
+    "xin_yi_416",
+    "yh"
+  ],
+  "scoring_mode": "dual_model_cumulative",
+  "t_feat_ms": {
+    "n": 775,
+    "mean": 157.17179225806453,
+    "median": 134.651,
+    "p95": 338.96419999999995
+  },
+  "t_inf_ms_dual_model": {
+    "n": 775,
+    "mean": 5.876189677419355,
+    "median": 5.127,
+    "p95": 10.316799999999999
+  },
+  "latencies_ms": {
+    "mirrornet": {
+      "n": 775,
+      "mean": 2.1275664516129034,
+      "median": 1.587,
+      "p95": 3.5505999999999998
+    },
+    "unimodal_acoustic_lgbm": {
+      "n": 775,
+      "mean": 3.7300245161290326,
+      "median": 3.048,
+      "p95": 7.822699999999994
+    }
+  },
+  "t_total_ms_dual_model": {
+    "n": 775,
+    "mean": 163.04798193548388,
+    "median": 140.288,
+    "p95": 344.9241999999999
+  },
+  "rtf_cumulative": {
+    "n": 775,
+    "mean": 0.0015632439159498249,
+    "median": 0.0005616827743035815,
+    "p95": 0.0055573796453299166
+  },
+  "model_summaries": {
+    "mirrornet": {
+      "n_subjects": 20,
+      "display_name": "MirrorNet",
+      "mean_mae": 0.262733006477356,
+      "mean_signed_bias": -0.2550992339849472,
+      "mean_pearson_r": 0.13302762154489756,
+      "mean_std_ratio": 0.5570775091689267
+    },
+    "unimodal_acoustic_lgbm": {
+      "n_subjects": 20,
+      "display_name": "Unimodal Acoustic (LightGBM)",
+      "mean_mae": 0.1983371764421463,
+      "mean_signed_bias": -0.1747773379087448,
+      "mean_pearson_r": 0.25776210278272627,
+      "mean_std_ratio": 0.39659261326033823
+    }
+  }
+}

@@ -1,0 +1,159 @@
+========================================================================
+ PHASE 2 DATA QUALITY EDA | mode=all | matched=43/43 
+========================================================================
+
+[1] Subjects analyzed: 20 | User turns: 782 | All turns: 883
+             session_key language  n_user_turns  n_long_turns  wav_missing  mean_snr_db  mean_lead_silence_sec  mean_lead_silence_ratio_pct  mean_interior_silence_ratio  mean_tail_silence_sec  n_tail_ge_2s  n_tail_ge_5s
+                  106967       zh            41             0            0    91.902292               1.068049                    10.667830                    67.901553               0.907805             7             0
+                12121212       en            31             4            0    97.817416               3.957742                    29.283751                    33.581228               0.897742             4             0
+                    1234       en            53             0            0    87.009515               3.420000                    39.491474                    32.202824               0.759057             3             0
+                      99       en            51             0            0    90.367375               3.321961                    35.423046                    48.563037               0.903137             5             0
+                    alex       zh            41             1            0    78.069224               2.212683                    21.595166                    44.101651               1.630976            14             2
+                  bfi-44       zh            31             3            0    60.912344               1.735161                    10.025936                    42.719906               3.105161            20             6
+                     cjy       zh            27             9            1    93.008338               1.956538                    13.722471                    18.981846               0.679231             1             0
+                    eric       en            61             0            0    44.086629               3.494754                    39.917161                    37.450286               1.332623            12             1
+ihave100kinmybankaccount       zh            47             1            0    64.335430               2.273617                    27.903427                    23.893839               1.702340            13             2
+                     ivy       en            52             3            0    85.874803               2.189808                    28.638558                    29.119992               1.120000             8             2
+                  kahhye       zh            56             0            0    75.958626               1.210000                    20.711652                    17.206162               1.371250            12             1
+                  lok_02       en            28             5            0    68.309225               2.226071                    13.395955                    57.810583               2.486071            10             4
+                   louis       en            46             0            0    65.767611               2.322826                    22.565083                    30.943513               1.809565            15             3
+                  m__lee       en            28             1            0    76.116838               0.547143                     3.035084                    50.164036               1.008929             2             2
+           participant00       en            25            11            0    91.401024               2.070000                     8.243730                    70.087267               1.738400             8             2
+               stephanie       zh            36             1            0    54.769614               0.141389                     1.940205                    51.863050               0.110833             0             0
+                 ulala99       en            31             7            0   107.210142               1.906129                    20.263363                    22.765541               0.682581             1             0
+                   wayne       en            34             4            0   107.367717               2.472353                    23.417212                    27.212802               0.864412             3             0
+              xin_yi_416       en            41             2            0    71.195252               2.763171                    28.175373                    32.506800               2.114390            20             2
+                      yh       zh            22            10            0   100.942184               5.169091                    19.915260                    27.863782               1.548636             7             0
+
+[2a] turn_type counts (all turns): {'user_turn': 782, 'greeting': 54, 'silence_nudge': 45, 'goodbye': 2}
+[2b] audio_quality_flag counts (user_turn): {'ok': 719, 'unusually_long': 62, 'unknown': 1}
+
+[3] Acoustic & boundary summary (readable user_turn):
+  WAV missing : 1 / 782
+  Est SNR (dB): median=81.15, p10=50.03
+  Silence (%) : median=63.75, p90=88.29
+  Boundaries  : lead_med=1.93s, interior_med=34.6%, tail_med=0.55s, tail_p90=3.75s, tail>=2s=165
+  Lead ratio  : med=16.7%, p90=55.0%, >20%=43.0%
+  Clip (%)    : max=0.0582
+  Tail gt %   : >0.5s=84.4%, >1.0s=30.0%, >2.5s=16.3%
+
+[4] Anomaly audit (for DB inspection):
+  [turn/score/npz gap] subjects=6
+    - 99 (en): user_turns=51, scored=50, npz=50
+    - bfi-44 (zh): user_turns=31, scored=30, npz=30
+    - cjy (zh): user_turns=27, scored=26, npz=26
+    - lok_02 (en): user_turns=28, scored=27, npz=27
+    - participant00 (en): user_turns=25, scored=24, npz=24
+    - stephanie (zh): user_turns=36, scored=34, npz=34
+  [wav_missing_or_unreadable] count=1
+    - cjy / turn_029 (Stage 4: Session Closure, type=user_turn, flag=unknown)
+  [short_turn(<2.0s)] count=21
+    - 106967 / turn_015 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, duration_sec=1.20)
+    - 106967 / turn_023 (Stage 3: Friction Probe, type=user_turn, flag=ok, duration_sec=1.14)
+    - 99 / turn_063 (Stage 4: Session Closure, type=user_turn, flag=ok, duration_sec=1.92)
+    - alex / turn_009 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, duration_sec=1.26)
+    - bfi-44 / turn_001 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, duration_sec=0.88)
+    - cjy / turn_016 (Stage 3: Friction Probe, type=user_turn, flag=ok, duration_sec=1.18)
+    - cjy / turn_029 (Stage 4: Session Closure, type=user_turn, flag=unknown, duration_sec=0.00)
+    - eric / turn_003 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, duration_sec=1.70)
+    - eric / turn_037 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, duration_sec=1.34)
+    - eric / turn_049 (Stage 3: Friction Probe, type=user_turn, flag=ok, duration_sec=1.78)
+    - eric / turn_056 (Stage 3: Friction Probe, type=user_turn, flag=ok, duration_sec=1.60)
+    - eric / turn_063 (Stage 3: Friction Probe, type=user_turn, flag=ok, duration_sec=1.98)
+    - ihave100kinmybankaccount / turn_016 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, duration_sec=1.92)
+    - ihave100kinmybankaccount / turn_021 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, duration_sec=1.82)
+    - kahhye / turn_026 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, duration_sec=1.70)
+    - kahhye / turn_055 (Stage 4: Session Closure, type=user_turn, flag=ok, duration_sec=1.44)
+    - lok_02 / turn_013 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, duration_sec=1.28)
+    - louis / turn_033 (Stage 3: Friction Probe, type=user_turn, flag=ok, duration_sec=1.16)
+    - stephanie / turn_004 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, duration_sec=1.42)
+    - stephanie / turn_035 (Stage 3: Friction Probe, type=user_turn, flag=ok, duration_sec=0.98)
+    - wayne / turn_037 (Stage 4: Session Closure, type=user_turn, flag=ok, duration_sec=1.32)
+  [long_turn(>30.0s/flag)] count=62
+    - 12121212 / turn_010 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=37.26)
+    - 12121212 / turn_011 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=38.78)
+    - 12121212 / turn_020 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=32.84)
+    - 12121212 / turn_021 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=35.52)
+    - alex / turn_012 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=30.82)
+    - bfi-44 / turn_015 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=38.26)
+    - bfi-44 / turn_025 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=31.14)
+    - bfi-44 / turn_026 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=43.62)
+    - cjy / turn_005 (Stage 1: Rapport & Baseline, type=user_turn, flag=unusually_long, duration_sec=42.32)
+    - cjy / turn_006 (Stage 1: Rapport & Baseline, type=user_turn, flag=unusually_long, duration_sec=50.32)
+    - cjy / turn_007 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=55.08)
+    - cjy / turn_008 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=37.32)
+    - cjy / turn_009 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=43.14)
+    - cjy / turn_013 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=80.20)
+    - cjy / turn_014 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=45.88)
+    - cjy / turn_018 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=36.40)
+    - cjy / turn_027 (Stage 4: Session Closure, type=user_turn, flag=unusually_long, duration_sec=39.78)
+    - ihave100kinmybankaccount / turn_011 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=30.32)
+    - ivy / turn_048 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=37.84)
+    - ivy / turn_050 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=39.48)
+    - ivy / turn_053 (Stage 4: Session Closure, type=user_turn, flag=unusually_long, duration_sec=38.26)
+    - lok_02 / turn_014 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=36.78)
+    - lok_02 / turn_015 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=49.68)
+    - lok_02 / turn_016 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=38.06)
+    - lok_02 / turn_017 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=33.56)
+    - lok_02 / turn_019 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, duration_sec=35.14)
+    - m__lee / turn_008 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=33.30)
+    - participant00 / turn_006 (Stage 1: Rapport & Baseline, type=user_turn, flag=unusually_long, duration_sec=35.58)
+    - participant00 / turn_009 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=40.88)
+    - participant00 / turn_011 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, duration_sec=37.32)
+    ... (32 more)
+  [tail_silence(>=5s)] count=27
+    - alex / turn_014 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, tail_silence_sec=5.28)
+    - alex / turn_030 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=5.97)
+    - bfi-44 / turn_002 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, tail_silence_sec=6.06)
+    - bfi-44 / turn_007 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, tail_silence_sec=6.96)
+    - bfi-44 / turn_008 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, tail_silence_sec=8.06)
+    - bfi-44 / turn_010 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, tail_silence_sec=7.97)
+    - bfi-44 / turn_012 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, tail_silence_sec=9.20)
+    - bfi-44 / turn_021 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=6.01)
+    - eric / turn_029 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, tail_silence_sec=6.55)
+    - ihave100kinmybankaccount / turn_009 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, tail_silence_sec=14.20)
+    - ihave100kinmybankaccount / turn_035 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=10.20)
+    - ivy / turn_057 (Stage 4: Session Closure, type=user_turn, flag=ok, tail_silence_sec=7.29)
+    - ivy / turn_060 (Stage 4: Session Closure, type=user_turn, flag=ok, tail_silence_sec=6.49)
+    - kahhye / turn_042 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=9.03)
+    - lok_02 / turn_005 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, tail_silence_sec=7.36)
+    - lok_02 / turn_020 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=10.01)
+    - lok_02 / turn_021 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=11.23)
+    - lok_02 / turn_030 (Stage 4: Session Closure, type=user_turn, flag=ok, tail_silence_sec=6.46)
+    - louis / turn_012 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, tail_silence_sec=5.66)
+    - louis / turn_031 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=7.34)
+    - louis / turn_046 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=6.09)
+    - m__lee / turn_002 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, tail_silence_sec=5.30)
+    - m__lee / turn_003 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, tail_silence_sec=5.79)
+    - participant00 / turn_013 (Stage 2: Cognitive Probe, type=user_turn, flag=unusually_long, tail_silence_sec=7.53)
+    - participant00 / turn_026 (Stage 3: Friction Probe, type=user_turn, flag=unusually_long, tail_silence_sec=6.18)
+    - xin_yi_416 / turn_038 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=7.40)
+    - xin_yi_416 / turn_044 (Stage 3: Friction Probe, type=user_turn, flag=ok, tail_silence_sec=7.99)
+  [low_snr(<15dB)] count=8
+    - eric / turn_016 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok, est_snr_db=8.32)
+    - eric / turn_029 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, est_snr_db=9.63)
+    - eric / turn_030 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, est_snr_db=11.74)
+    - eric / turn_031 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, est_snr_db=8.03)
+    - eric / turn_041 (Stage 2: Cognitive Probe, type=user_turn, flag=ok, est_snr_db=5.79)
+    - eric / turn_054 (Stage 3: Friction Probe, type=user_turn, flag=ok, est_snr_db=5.77)
+    - eric / turn_057 (Stage 3: Friction Probe, type=user_turn, flag=ok, est_snr_db=9.81)
+    - eric / turn_074 (Stage 4: Session Closure, type=user_turn, flag=ok, est_snr_db=7.83)
+  [wav_without_transcript] count=6
+    - 99 / turn_063 (Stage 4: Session Closure, type=user_turn, flag=ok)
+    - bfi-44 / turn_001 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok)
+    - lok_02 / turn_025 (Stage 3: Friction Probe, type=user_turn, flag=ok)
+    - participant00 / turn_027 (Stage 4: Session Closure, type=user_turn, flag=unusually_long)
+    - stephanie / turn_004 (Stage 1: Rapport & Baseline, type=user_turn, flag=ok)
+    - stephanie / turn_035 (Stage 3: Friction Probe, type=user_turn, flag=ok)
+  [transcript_without_wav] count=3
+    - 99 / turn_062 (Stage 4: Session Closure, type=silence_nudge, flag=unknown)
+    - wayne / turn_029 (Stage 3: Friction Probe, type=silence_nudge, flag=unknown)
+    - xin_yi_416 / turn_034 (Stage 3: Friction Probe, type=silence_nudge, flag=unknown)
+  [silence_nudge_with_transcript] count=3
+    - 99 / turn_062 (Stage 4: Session Closure, type=silence_nudge, flag=unknown)
+    - wayne / turn_029 (Stage 3: Friction Probe, type=silence_nudge, flag=unknown)
+    - xin_yi_416 / turn_034 (Stage 3: Friction Probe, type=silence_nudge, flag=unknown)
+  [unexpected_turn_type] count=0
+  [scored_non_user_turn] count=0
+
+[✓] Saved Phase 2 EDA reports to: C:\Users\JY\Desktop\MindMirror\output\phase2_outputs\20261230_0348\eda

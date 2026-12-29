@@ -1,0 +1,7 @@
+[✓] 6-model cumulative replay evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\evaluation\replay_all_models\phase3_replay_all_models_summary.csv
+[✓] Granularity evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\evaluation\granularity\phase3_granularity_summary.csv
+[✓] By-language evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\evaluation\by_lang\phase3_by_lang_summary.csv
+[✓] LOSO evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\evaluation\loso\phase3_loso_summary.csv
+[✓] Trim evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\evaluation\trim_eval\phase3_trim_paired_summary.csv
+[✓] XAI share evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\evaluation\xai_share\phase3_xai_share_by_trait.csv
+[✓] XAI zeroing evaluation saved to: C:\Users\JY\Desktop\MindMirror\output\phase3_outputs\20261230_0348\evaluation\xai_zeroing\phase3_xai_zeroing_summary.csv

@@ -1,12 +1,11 @@
-# phase2/eval/evaluation.py
 from __future__ import annotations
 
-from typing import Any
-
+import os
 import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr
 from sklearn.metrics import mean_absolute_error
+from typing import Any
 
 from utils import (
     DEFAULT_EVAL_OUTPUT_DIR,
@@ -24,7 +23,7 @@ from utils import (
 # ==============================================================================
 CONFIG: dict[str, Any] = {
     "user_db_dir": DEFAULT_USER_DB_DIR,
-    "output_dir": DEFAULT_EVAL_OUTPUT_DIR,
+    "output_dir": os.path.join(DEFAULT_EVAL_OUTPUT_DIR, "evaluation"),
     "filter_mode": "all",  # [all, include, exclude]
     "user_keys": [],
     "require_completed_questionnaire": True,
@@ -188,6 +187,7 @@ def _evaluate_model_rows(
 
 def run() -> None:
     out_dir = resolve_repo_path(CONFIG["output_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
     setup_logger(out_dir / "logs", "Evaluation_Phase2")
 
     subjects = load_phase2_subjects(

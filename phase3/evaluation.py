@@ -1174,4 +1174,4 @@ def main(arg: str = "all") -> None:
 
 
 if __name__ == "__main__":
-    main("granularity")
+    main()
