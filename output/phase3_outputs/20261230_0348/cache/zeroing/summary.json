@@ -82,60 +82,60 @@
   },
   "zeroing_summary": {
     "openness": {
-      "delta_y_acoustic": 0.24629296362400055,
-      "delta_y_linguistic": -0.1437632143497467,
+      "delta_y_acoustic": -0.24629296362400055,
+      "delta_y_linguistic": 0.1437632143497467,
       "delta_mae_acoustic_zero": -0.16933190822601318,
       "delta_mae_linguistic_zero": 0.1247243881225586,
       "delta_mae": -0.022303760051727295,
-      "delta_alpha_t_acoustic_zero": -0.1626548022031784,
-      "delta_alpha_t_linguistic_zero": -0.0027036434039473534,
-      "delta_alpha_t": -0.08267922280356288
+      "delta_alpha_t_acoustic_zero": 0.1626548022031784,
+      "delta_alpha_t_linguistic_zero": 0.0027036434039473534,
+      "delta_alpha_t": 0.08267922280356288
     },
     "conscientiousness": {
-      "delta_y_acoustic": 0.1436077505350113,
-      "delta_y_linguistic": 0.06104140728712082,
+      "delta_y_acoustic": -0.1436077505350113,
+      "delta_y_linguistic": -0.06104140728712082,
       "delta_mae_acoustic_zero": -0.07747697830200195,
       "delta_mae_linguistic_zero": -0.028766855597496033,
       "delta_mae": -0.05312191694974899,
-      "delta_alpha_t_acoustic_zero": -0.08706089109182358,
-      "delta_alpha_t_linguistic_zero": 0.06967537850141525,
-      "delta_alpha_t": -0.008692756295204163
+      "delta_alpha_t_acoustic_zero": 0.08706089109182358,
+      "delta_alpha_t_linguistic_zero": -0.06967537850141525,
+      "delta_alpha_t": 0.008692756295204163
     },
     "extraversion": {
-      "delta_y_acoustic": 0.21394306421279907,
-      "delta_y_linguistic": -0.19090674817562103,
+      "delta_y_acoustic": -0.21394306421279907,
+      "delta_y_linguistic": 0.19090674817562103,
       "delta_mae_acoustic_zero": -0.08480949699878693,
       "delta_mae_linguistic_zero": 0.1810733824968338,
       "delta_mae": 0.04813194274902344,
-      "delta_alpha_t_acoustic_zero": -0.013374685309827328,
-      "delta_alpha_t_linguistic_zero": 0.1380683034658432,
-      "delta_alpha_t": 0.062346809078007936
+      "delta_alpha_t_acoustic_zero": 0.013374685309827328,
+      "delta_alpha_t_linguistic_zero": -0.1380683034658432,
+      "delta_alpha_t": -0.062346809078007936
     },
     "agreeableness": {
-      "delta_y_acoustic": 0.21790629625320435,
-      "delta_y_linguistic": 0.08810590207576752,
+      "delta_y_acoustic": -0.21790629625320435,
+      "delta_y_linguistic": -0.08810590207576752,
       "delta_mae_acoustic_zero": -0.1848824918270111,
       "delta_mae_linguistic_zero": -0.0798332542181015,
       "delta_mae": -0.1323578655719757,
-      "delta_alpha_t_acoustic_zero": -0.17410632967948914,
-      "delta_alpha_t_linguistic_zero": -0.01871165633201599,
-      "delta_alpha_t": -0.09640899300575256
+      "delta_alpha_t_acoustic_zero": 0.17410632967948914,
+      "delta_alpha_t_linguistic_zero": 0.01871165633201599,
+      "delta_alpha_t": 0.09640899300575256
     },
     "neuroticism": {
-      "delta_y_acoustic": 0.2664613127708435,
-      "delta_y_linguistic": -0.08257679641246796,
+      "delta_y_acoustic": -0.2664613127708435,
+      "delta_y_linguistic": 0.08257679641246796,
       "delta_mae_acoustic_zero": -0.15722396969795227,
       "delta_mae_linguistic_zero": 0.08087906241416931,
       "delta_mae": -0.03817245364189148,
-      "delta_alpha_t_acoustic_zero": -0.08367324620485306,
-      "delta_alpha_t_linguistic_zero": -0.013968023471534252,
-      "delta_alpha_t": -0.048820634838193655
+      "delta_alpha_t_acoustic_zero": 0.08367324620485306,
+      "delta_alpha_t_linguistic_zero": 0.013968023471534252,
+      "delta_alpha_t": 0.048820634838193655
     },
     "overall": {
-      "delta_y_acoustic": 0.21764227747917175,
-      "delta_y_linguistic": -0.05361988991498947,
+      "delta_y_acoustic": -0.21764227747917175,
+      "delta_y_linguistic": 0.05361988991498947,
       "delta_mae": -0.03956481069326401,
-      "delta_alpha_t": -0.03485095957294106
+      "delta_alpha_t": 0.03485095957294106
     }
   }
 }

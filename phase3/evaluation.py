@@ -350,7 +350,7 @@ def run_replay(cfg: dict[str, Any] | None = None) -> Path:
             },
         },
     )
-    write_manifest(eval_dir / "manifest.json", manifest)
+    write_manifest(eval_dir / "manifest_replay_all_models.json", manifest)
     print(f"[✓] 6-model cumulative replay evaluation saved to: {out_csv}")
     return out_csv
 
@@ -650,7 +650,7 @@ def run_granularity(cfg: dict[str, Any] | None = None) -> Path:
             },
         },
     )
-    write_manifest(eval_dir / "manifest.json", manifest)
+    write_manifest(eval_dir / "manifest_granularity.json", manifest)
     print(f"[✓] Granularity evaluation saved to: {out_csv}")
     return out_csv
 
@@ -711,7 +711,7 @@ def run_by_lang(cfg: dict[str, Any] | None = None) -> Path:
         filter_mode=str(active_cfg["filter_mode"]),
         extra={"artifacts": {"summary_csv": str(out_csv), **({"by_lang_5x5_png": plot_path} if plot_path else {})}},
     )
-    write_manifest(eval_dir / "manifest.json", manifest)
+    write_manifest(eval_dir / "manifest_by_lang.json", manifest)
     print(f"[✓] By-language evaluation saved to: {out_csv}")
     return out_csv
 
@@ -795,7 +795,7 @@ def run_loso(cfg: dict[str, Any] | None = None) -> Path:
             }
         },
     )
-    write_manifest(eval_dir / "manifest.json", manifest)
+    write_manifest(eval_dir / "manifest_loso.json", manifest)
     print(f"[✓] LOSO evaluation saved to: {out_csv}")
     return out_csv
 
@@ -949,7 +949,7 @@ def run_trim_eval(cfg: dict[str, Any] | None = None) -> Path:
             },
         },
     )
-    write_manifest(eval_dir / "manifest.json", manifest)
+    write_manifest(eval_dir / "manifest_trim_eval.json", manifest)
     print(f"[✓] Trim evaluation saved to: {out_csv}")
     return out_csv
 
@@ -1059,7 +1059,7 @@ def run_xai_share(cfg: dict[str, Any] | None = None) -> Path:
             "artifacts": artifacts_extra,
         },
     )
-    write_manifest(eval_dir / "manifest.json", manifest)
+    write_manifest(eval_dir / "manifest_xai_share.json", manifest)
     print(f"[✓] XAI share evaluation saved to: {out_csv}")
     return out_csv
 
@@ -1140,7 +1140,7 @@ def run_xai_zeroing(cfg: dict[str, Any] | None = None) -> Path:
         filter_mode=str(active_cfg["filter_mode"]),
         extra={"artifacts": artifacts_extra},
     )
-    write_manifest(eval_dir / "manifest.json", manifest)
+    write_manifest(eval_dir / "manifest_xai_zeroing.json", manifest)
     print(f"[✓] XAI zeroing evaluation saved to: {out_csv}")
     return out_csv
 

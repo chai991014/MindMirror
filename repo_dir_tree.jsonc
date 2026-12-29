@@ -1,0 +1,1431 @@
+[
+  {
+    "name": ".gitignore",
+    "type": "file",
+    "path": ".gitignore"
+  },
+  {
+    "name": "LICENSE",
+    "type": "file",
+    "path": "LICENSE"
+  },
+  {
+    "name": "dataset",
+    "type": "folder",
+    "path": "dataset",
+    "children": [
+      {
+        "name": "dataset_local",
+        "type": "folder",
+        "path": "dataset/dataset_local",
+        "children": [
+          {
+            "name": "dataset_master.csv",
+            "type": "file",
+            "path": "dataset/dataset_local/dataset_master.csv"
+          },
+          {
+            "name": "dataset_test.csv",
+            "type": "file",
+            "path": "dataset/dataset_local/dataset_test.csv"
+          },
+          {
+            "name": "dataset_train.csv",
+            "type": "file",
+            "path": "dataset/dataset_local/dataset_train.csv"
+          },
+          {
+            "name": "dataset_val.csv",
+            "type": "file",
+            "path": "dataset/dataset_local/dataset_val.csv"
+          },
+          {
+            "name": "eda_reports",
+            "type": "folder",
+            "path": "dataset/dataset_local/eda_reports",
+            "children": [
+              {
+                "name": "log_EDA_20261213_233413.txt",
+                "type": "file",
+                "path": "dataset/dataset_local/eda_reports/log_EDA_20261213_233413.txt"
+              },
+              {
+                "name": "parent_video_distribution.csv",
+                "type": "file",
+                "path": "dataset/dataset_local/eda_reports/parent_video_distribution.csv"
+              },
+              {
+                "name": "split_consistency_comparison.csv",
+                "type": "file",
+                "path": "dataset/dataset_local/eda_reports/split_consistency_comparison.csv"
+              },
+              {
+                "name": "target_correlation_matrix.png",
+                "type": "file",
+                "path": "dataset/dataset_local/eda_reports/target_correlation_matrix.png"
+              },
+              {
+                "name": "target_distributions.png",
+                "type": "file",
+                "path": "dataset/dataset_local/eda_reports/target_distributions.png"
+              },
+              {
+                "name": "target_summary_statistics.csv",
+                "type": "file",
+                "path": "dataset/dataset_local/eda_reports/target_summary_statistics.csv"
+              }
+            ]
+          },
+          {
+            "name": "features",
+            "type": "folder",
+            "path": "dataset/dataset_local/features",
+            "children": [
+              {
+                "name": "features_master.pt",
+                "type": "file",
+                "path": "dataset/dataset_local/features/features_master.pt"
+              },
+              {
+                "name": "features_test.pt",
+                "type": "file",
+                "path": "dataset/dataset_local/features/features_test.pt"
+              },
+              {
+                "name": "features_train.pt",
+                "type": "file",
+                "path": "dataset/dataset_local/features/features_train.pt"
+              },
+              {
+                "name": "features_val.pt",
+                "type": "file",
+                "path": "dataset/dataset_local/features/features_val.pt"
+              },
+              {
+                "name": "log_Feature_Extraction_20261214_000202.txt",
+                "type": "file",
+                "path": "dataset/dataset_local/features/log_Feature_Extraction_20261214_000202.txt"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "dataset_raw",
+        "type": "folder",
+        "path": "dataset/dataset_raw",
+        "children": [
+          {
+            "name": "hf_repo",
+            "type": "folder",
+            "path": "dataset/dataset_raw/hf_repo",
+            "children": [
+              {
+                "name": ".gitattributes",
+                "type": "file",
+                "path": "dataset/dataset_raw/hf_repo/.gitattributes"
+              },
+              {
+                "name": "README.md",
+                "type": "file",
+                "path": "dataset/dataset_raw/hf_repo/README.md"
+              },
+              {
+                "name": "annotation_test.pkl",
+                "type": "file",
+                "path": "dataset/dataset_raw/hf_repo/annotation_test.pkl"
+              },
+              {
+                "name": "annotation_training.pkl",
+                "type": "file",
+                "path": "dataset/dataset_raw/hf_repo/annotation_training.pkl"
+              },
+              {
+                "name": "annotation_validation.pkl",
+                "type": "file",
+                "path": "dataset/dataset_raw/hf_repo/annotation_validation.pkl"
+              },
+              {
+                "name": "test",
+                "type": "folder",
+                "path": "dataset/dataset_raw/hf_repo/test",
+                "children": [
+                  {
+                    "name": "metadata.csv",
+                    "type": "file",
+                    "path": "dataset/dataset_raw/hf_repo/test/metadata.csv"
+                  }
+                ]
+              },
+              {
+                "name": "train",
+                "type": "folder",
+                "path": "dataset/dataset_raw/hf_repo/train",
+                "children": [
+                  {
+                    "name": "metadata.csv",
+                    "type": "file",
+                    "path": "dataset/dataset_raw/hf_repo/train/metadata.csv"
+                  }
+                ]
+              },
+              {
+                "name": "validation",
+                "type": "folder",
+                "path": "dataset/dataset_raw/hf_repo/validation",
+                "children": [
+                  {
+                    "name": "metadata.csv",
+                    "type": "file",
+                    "path": "dataset/dataset_raw/hf_repo/validation/metadata.csv"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "output",
+    "type": "folder",
+    "path": "output",
+    "children": [
+      {
+        "name": "phase1_outputs",
+        "type": "folder",
+        "path": "output/phase1_outputs",
+        "children": [
+          {
+            "name": "checkpoints",
+            "type": "folder",
+            "path": "output/phase1_outputs/checkpoints",
+            "children": [
+              {
+                "name": "acoustic_scaler.joblib",
+                "type": "file",
+                "path": "output/phase1_outputs/checkpoints/acoustic_scaler.joblib"
+              },
+              {
+                "name": "bottleneck_mlp.pt",
+                "type": "file",
+                "path": "output/phase1_outputs/checkpoints/bottleneck_mlp.pt"
+              },
+              {
+                "name": "early_concat_xgb.pkl",
+                "type": "file",
+                "path": "output/phase1_outputs/checkpoints/early_concat_xgb.pkl"
+              },
+              {
+                "name": "mirrornet.pt",
+                "type": "file",
+                "path": "output/phase1_outputs/checkpoints/mirrornet.pt"
+              },
+              {
+                "name": "unimodal_acoustic_lgbm.pkl",
+                "type": "file",
+                "path": "output/phase1_outputs/checkpoints/unimodal_acoustic_lgbm.pkl"
+              },
+              {
+                "name": "unimodal_linguistic_lgbm.pkl",
+                "type": "file",
+                "path": "output/phase1_outputs/checkpoints/unimodal_linguistic_lgbm.pkl"
+              }
+            ]
+          },
+          {
+            "name": "evaluation",
+            "type": "folder",
+            "path": "output/phase1_outputs/evaluation",
+            "children": [
+              {
+                "name": "phase1_full_evaluation.json",
+                "type": "file",
+                "path": "output/phase1_outputs/evaluation/phase1_full_evaluation.json"
+              },
+              {
+                "name": "phase1_per_trait_metrics.csv",
+                "type": "file",
+                "path": "output/phase1_outputs/evaluation/phase1_per_trait_metrics.csv"
+              },
+              {
+                "name": "phase1_summary_metrics.csv",
+                "type": "file",
+                "path": "output/phase1_outputs/evaluation/phase1_summary_metrics.csv"
+              }
+            ]
+          },
+          {
+            "name": "logs",
+            "type": "folder",
+            "path": "output/phase1_outputs/logs",
+            "children": [
+              {
+                "name": "log_Acoustic_Lexical_Bottleneck_MLP_20261214_050433.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Acoustic_Lexical_Bottleneck_MLP_20261214_050433.txt"
+              },
+              {
+                "name": "log_Decision_Level_Late_Fusion_20261214_045046.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Decision_Level_Late_Fusion_20261214_045046.txt"
+              },
+              {
+                "name": "log_Early_Concat_Feature_Tree_xgb_20261214_045856.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Early_Concat_Feature_Tree_xgb_20261214_045856.txt"
+              },
+              {
+                "name": "log_Evaluation_Phase1_20261214_051339.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Evaluation_Phase1_20261214_051339.txt"
+              },
+              {
+                "name": "log_Evaluation_Phase1_20261214_052803.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Evaluation_Phase1_20261214_052803.txt"
+              },
+              {
+                "name": "log_Evaluation_Phase1_20261214_053310.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Evaluation_Phase1_20261214_053310.txt"
+              },
+              {
+                "name": "log_Evaluation_Phase1_20261227_170324.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Evaluation_Phase1_20261227_170324.txt"
+              },
+              {
+                "name": "log_Evaluation_Phase1_20261227_174318.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Evaluation_Phase1_20261227_174318.txt"
+              },
+              {
+                "name": "log_Evaluation_Phase1_20261227_195536.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Evaluation_Phase1_20261227_195536.txt"
+              },
+              {
+                "name": "log_Evaluation_Phase1_20261227_200032.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Evaluation_Phase1_20261227_200032.txt"
+              },
+              {
+                "name": "log_MirrorNet_20261214_050909.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_MirrorNet_20261214_050909.txt"
+              },
+              {
+                "name": "log_MirrorNet_20261214_052731.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_MirrorNet_20261214_052731.txt"
+              },
+              {
+                "name": "log_MirrorNet_20261214_053241.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_MirrorNet_20261214_053241.txt"
+              },
+              {
+                "name": "log_Unimodal_Acoustic_lgbm_20261214_045032.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Unimodal_Acoustic_lgbm_20261214_045032.txt"
+              },
+              {
+                "name": "log_Unimodal_Linguistic_lgbm_20261214_045010.txt",
+                "type": "file",
+                "path": "output/phase1_outputs/logs/log_Unimodal_Linguistic_lgbm_20261214_045010.txt"
+              }
+            ]
+          },
+          {
+            "name": "predictions",
+            "type": "folder",
+            "path": "output/phase1_outputs/predictions",
+            "children": [
+              {
+                "name": "meta_bottleneck_mlp.json",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/meta_bottleneck_mlp.json"
+              },
+              {
+                "name": "meta_decision_late_fusion.json",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/meta_decision_late_fusion.json"
+              },
+              {
+                "name": "meta_early_concat_xgb.json",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/meta_early_concat_xgb.json"
+              },
+              {
+                "name": "meta_mirrornet.json",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/meta_mirrornet.json"
+              },
+              {
+                "name": "meta_unimodal_acoustic_lgbm.json",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/meta_unimodal_acoustic_lgbm.json"
+              },
+              {
+                "name": "meta_unimodal_linguistic_lgbm.json",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/meta_unimodal_linguistic_lgbm.json"
+              },
+              {
+                "name": "preds_bottleneck_mlp.npz",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/preds_bottleneck_mlp.npz"
+              },
+              {
+                "name": "preds_decision_late_fusion.npz",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/preds_decision_late_fusion.npz"
+              },
+              {
+                "name": "preds_early_concat_xgb.npz",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/preds_early_concat_xgb.npz"
+              },
+              {
+                "name": "preds_mirrornet.npz",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/preds_mirrornet.npz"
+              },
+              {
+                "name": "preds_unimodal_acoustic_lgbm.npz",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/preds_unimodal_acoustic_lgbm.npz"
+              },
+              {
+                "name": "preds_unimodal_linguistic_lgbm.npz",
+                "type": "file",
+                "path": "output/phase1_outputs/predictions/preds_unimodal_linguistic_lgbm.npz"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "phase2_outputs",
+        "type": "folder",
+        "path": "output/phase2_outputs",
+        "children": [
+          {
+            "name": "20261230_0348",
+            "type": "folder",
+            "path": "output/phase2_outputs/20261230_0348",
+            "children": [
+              {
+                "name": "eda",
+                "type": "folder",
+                "path": "output/phase2_outputs/20261230_0348/eda",
+                "children": [
+                  {
+                    "name": "acoustic_quality_phase2.png",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/eda/acoustic_quality_phase2.png"
+                  },
+                  {
+                    "name": "eda_phase2_stage_summary.csv",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/eda/eda_phase2_stage_summary.csv"
+                  },
+                  {
+                    "name": "eda_phase2_subjects.csv",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/eda/eda_phase2_subjects.csv"
+                  },
+                  {
+                    "name": "eda_phase2_summary.json",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/eda/eda_phase2_summary.json"
+                  },
+                  {
+                    "name": "eda_phase2_targets.csv",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/eda/eda_phase2_targets.csv"
+                  },
+                  {
+                    "name": "eda_phase2_turns_quality.csv",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/eda/eda_phase2_turns_quality.csv"
+                  },
+                  {
+                    "name": "logs",
+                    "type": "folder",
+                    "path": "output/phase2_outputs/20261230_0348/eda/logs",
+                    "children": [
+                      {
+                        "name": "log_EDA_Phase2_20261230_043017.txt",
+                        "type": "file",
+                        "path": "output/phase2_outputs/20261230_0348/eda/logs/log_EDA_Phase2_20261230_043017.txt"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "target_correlation_matrix_phase2.png",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/eda/target_correlation_matrix_phase2.png"
+                  }
+                ]
+              },
+              {
+                "name": "evaluation",
+                "type": "folder",
+                "path": "output/phase2_outputs/20261230_0348/evaluation",
+                "children": [
+                  {
+                    "name": "logs",
+                    "type": "folder",
+                    "path": "output/phase2_outputs/20261230_0348/evaluation/logs",
+                    "children": [
+                      {
+                        "name": "log_Evaluation_Phase2_20261230_043026.txt",
+                        "type": "file",
+                        "path": "output/phase2_outputs/20261230_0348/evaluation/logs/log_Evaluation_Phase2_20261230_043026.txt"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "phase2_5x5_corr_mirrornet.csv",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/evaluation/phase2_5x5_corr_mirrornet.csv"
+                  },
+                  {
+                    "name": "phase2_5x5_corr_unimodal_acoustic_lgbm.csv",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/evaluation/phase2_5x5_corr_unimodal_acoustic_lgbm.csv"
+                  },
+                  {
+                    "name": "phase2_latency_summary.json",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/evaluation/phase2_latency_summary.json"
+                  },
+                  {
+                    "name": "phase2_per_trait_metrics.csv",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/evaluation/phase2_per_trait_metrics.csv"
+                  },
+                  {
+                    "name": "phase2_subject_metrics.csv",
+                    "type": "file",
+                    "path": "output/phase2_outputs/20261230_0348/evaluation/phase2_subject_metrics.csv"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "phase3_outputs",
+        "type": "folder",
+        "path": "output/phase3_outputs",
+        "children": [
+          {
+            "name": "20261230_0348",
+            "type": "folder",
+            "path": "output/phase3_outputs/20261230_0348",
+            "children": [
+              {
+                "name": "cache",
+                "type": "folder",
+                "path": "output/phase3_outputs/20261230_0348/cache",
+                "children": [
+                  {
+                    "name": "logs",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/cache/logs",
+                    "children": [
+                      {
+                        "name": "log_TrimExtract_Phase3_20261230_034916.txt",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/logs/log_TrimExtract_Phase3_20261230_034916.txt"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "replay_all_models",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/cache/replay_all_models",
+                    "children": [
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_all_models/manifest.json"
+                      },
+                      {
+                        "name": "predictions.jsonl",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_all_models/predictions.jsonl"
+                      },
+                      {
+                        "name": "summary.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_all_models/summary.json"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "replay_head_tail_trimmed",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/cache/replay_head_tail_trimmed",
+                    "children": [
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_head_tail_trimmed/manifest.json"
+                      },
+                      {
+                        "name": "predictions.jsonl",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_head_tail_trimmed/predictions.jsonl"
+                      },
+                      {
+                        "name": "summary.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_head_tail_trimmed/summary.json"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "replay_raw",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/cache/replay_raw",
+                    "children": [
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_raw/manifest.json"
+                      },
+                      {
+                        "name": "predictions.jsonl",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_raw/predictions.jsonl"
+                      },
+                      {
+                        "name": "summary.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_raw/summary.json"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "replay_tail_trimmed",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/cache/replay_tail_trimmed",
+                    "children": [
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_tail_trimmed/manifest.json"
+                      },
+                      {
+                        "name": "predictions.jsonl",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_tail_trimmed/predictions.jsonl"
+                      },
+                      {
+                        "name": "summary.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/replay_tail_trimmed/summary.json"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "trimmed",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/cache/trimmed",
+                    "children": [
+                      {
+                        "name": "head_tail_trimmed",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/cache/trimmed/head_tail_trimmed",
+                        "children": [
+                          {
+                            "name": "features",
+                            "type": "folder",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/head_tail_trimmed/features",
+                            "children": [] //too many file so I remove it
+                          },
+                          {
+                            "name": "head_tail_trimmed_manifest.json",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/head_tail_trimmed/head_tail_trimmed_manifest.json"
+                          },
+                          {
+                            "name": "trim_records.jsonl",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/head_tail_trimmed/trim_records.jsonl"
+                          },
+                          {
+                            "name": "trim_summary.json",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/head_tail_trimmed/trim_summary.json"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "raw",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/cache/trimmed/raw",
+                        "children": [
+                          {
+                            "name": "features",
+                            "type": "folder",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/raw/features",
+                            "children": [] //too many file so I remove it
+                          },
+                          {
+                            "name": "raw_manifest.json",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/raw/raw_manifest.json"
+                          },
+                          {
+                            "name": "trim_records.jsonl",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/raw/trim_records.jsonl"
+                          },
+                          {
+                            "name": "trim_summary.json",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/raw/trim_summary.json"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "tail_trimmed",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/cache/trimmed/tail_trimmed",
+                        "children": [
+                          {
+                            "name": "features",
+                            "type": "folder",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/tail_trimmed/features",
+                            "children": [] //too many file so I remove it
+                          },
+                          {
+                            "name": "tail_trimmed_manifest.json",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/tail_trimmed/tail_trimmed_manifest.json"
+                          },
+                          {
+                            "name": "trim_records.jsonl",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/tail_trimmed/trim_records.jsonl"
+                          },
+                          {
+                            "name": "trim_summary.json",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/cache/trimmed/tail_trimmed/trim_summary.json"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "zeroing",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/cache/zeroing",
+                    "children": [
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/zeroing/manifest.json"
+                      },
+                      {
+                        "name": "predictions.jsonl",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/zeroing/predictions.jsonl"
+                      },
+                      {
+                        "name": "summary.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/cache/zeroing/summary.json"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "evaluation",
+                "type": "folder",
+                "path": "output/phase3_outputs/20261230_0348/evaluation",
+                "children": [
+                  {
+                    "name": "by_lang",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/evaluation/by_lang",
+                    "children": [
+                      {
+                        "name": "logs",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/by_lang/logs",
+                        "children": [
+                          {
+                            "name": "log_Eval_Phase3_by_lang_20261230_041120.txt",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/evaluation/by_lang/logs/log_Eval_Phase3_by_lang_20261230_041120.txt"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/by_lang/manifest.json"
+                      },
+                      {
+                        "name": "phase3_5x5_corr_en_mirrornet.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/by_lang/phase3_5x5_corr_en_mirrornet.csv"
+                      },
+                      {
+                        "name": "phase3_5x5_corr_zh_mirrornet.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/by_lang/phase3_5x5_corr_zh_mirrornet.csv"
+                      },
+                      {
+                        "name": "phase3_by_lang_5x5_corr_side_by_side.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/by_lang/phase3_by_lang_5x5_corr_side_by_side.png"
+                      },
+                      {
+                        "name": "phase3_by_lang_summary.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/by_lang/phase3_by_lang_summary.csv"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "granularity",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/evaluation/granularity",
+                    "children": [
+                      {
+                        "name": "logs",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/logs",
+                        "children": [
+                          {
+                            "name": "log_Eval_Phase3_granularity_20261230_041118.txt",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/logs/log_Eval_Phase3_granularity_20261230_041118.txt"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/manifest.json"
+                      },
+                      {
+                        "name": "phase3_granularity_mae_errorbar.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_granularity_mae_errorbar.png"
+                      },
+                      {
+                        "name": "phase3_granularity_raw_stage_detail.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_granularity_raw_stage_detail.csv"
+                      },
+                      {
+                        "name": "phase3_granularity_stage_xai.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_granularity_stage_xai.csv"
+                      },
+                      {
+                        "name": "phase3_granularity_summary.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_granularity_summary.csv"
+                      },
+                      {
+                        "name": "phase3_session_5x5_corr_raw_slice_mirrornet.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_session_5x5_corr_raw_slice_mirrornet.csv"
+                      },
+                      {
+                        "name": "phase3_session_5x5_corr_raw_slice_mirrornet.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_session_5x5_corr_raw_slice_mirrornet.png"
+                      },
+                      {
+                        "name": "phase3_stage_distribution.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_stage_distribution.png"
+                      },
+                      {
+                        "name": "phase3_stage_xai_diagnostics.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_stage_xai_diagnostics.png"
+                      },
+                      {
+                        "name": "phase3_stage_zeroing.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/granularity/phase3_stage_zeroing.png"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "loso",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/evaluation/loso",
+                    "children": [
+                      {
+                        "name": "logs",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/loso/logs",
+                        "children": [
+                          {
+                            "name": "log_Eval_Phase3_loso_20261230_041120.txt",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/evaluation/loso/logs/log_Eval_Phase3_loso_20261230_041120.txt"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/loso/manifest.json"
+                      },
+                      {
+                        "name": "phase3_loso_influence.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/loso/phase3_loso_influence.csv"
+                      },
+                      {
+                        "name": "phase3_loso_influence.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/loso/phase3_loso_influence.png"
+                      },
+                      {
+                        "name": "phase3_loso_summary.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/loso/phase3_loso_summary.csv"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "replay_all_models",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models",
+                    "children": [
+                      {
+                        "name": "logs",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models/logs",
+                        "children": [
+                          {
+                            "name": "log_Eval_Phase3_replay_all_models_20261230_041112.txt",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models/logs/log_Eval_Phase3_replay_all_models_20261230_041112.txt"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models/manifest.json"
+                      },
+                      {
+                        "name": "phase3_replay_all_models_summary.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models/phase3_replay_all_models_summary.csv"
+                      },
+                      {
+                        "name": "phase3_replay_per_trait_heatmaps.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models/phase3_replay_per_trait_heatmaps.png"
+                      },
+                      {
+                        "name": "phase3_replay_per_trait_metrics.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models/phase3_replay_per_trait_metrics.csv"
+                      },
+                      {
+                        "name": "phase3_replay_vs_phase1.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models/phase3_replay_vs_phase1.csv"
+                      },
+                      {
+                        "name": "phase3_replay_vs_phase1_comparison.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/replay_all_models/phase3_replay_vs_phase1_comparison.png"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "trim_eval",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/evaluation/trim_eval",
+                    "children": [
+                      {
+                        "name": "logs",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/trim_eval/logs",
+                        "children": [
+                          {
+                            "name": "log_Eval_Phase3_trim_20261230_041120.txt",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/evaluation/trim_eval/logs/log_Eval_Phase3_trim_20261230_041120.txt"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/trim_eval/manifest.json"
+                      },
+                      {
+                        "name": "phase3_trim_delta_mae_grouped.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/trim_eval/phase3_trim_delta_mae_grouped.png"
+                      },
+                      {
+                        "name": "phase3_trim_paired_comparison.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/trim_eval/phase3_trim_paired_comparison.png"
+                      },
+                      {
+                        "name": "phase3_trim_paired_summary.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/trim_eval/phase3_trim_paired_summary.csv"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "xai_share",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/evaluation/xai_share",
+                    "children": [
+                      {
+                        "name": "logs",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_share/logs",
+                        "children": [
+                          {
+                            "name": "log_Eval_Phase3_xai_share_20261230_041121.txt",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/evaluation/xai_share/logs/log_Eval_Phase3_xai_share_20261230_041121.txt"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_share/manifest.json"
+                      },
+                      {
+                        "name": "phase3_xai_share_by_trait.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_share/phase3_xai_share_by_trait.csv"
+                      },
+                      {
+                        "name": "phase3_xai_share_p1_vs_p3.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_share/phase3_xai_share_p1_vs_p3.png"
+                      },
+                      {
+                        "name": "phase3_xai_share_provenance.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_share/phase3_xai_share_provenance.json"
+                      },
+                      {
+                        "name": "phase3_xai_share_vs_phase1.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_share/phase3_xai_share_vs_phase1.csv"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "xai_zeroing",
+                    "type": "folder",
+                    "path": "output/phase3_outputs/20261230_0348/evaluation/xai_zeroing",
+                    "children": [
+                      {
+                        "name": "logs",
+                        "type": "folder",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_zeroing/logs",
+                        "children": [
+                          {
+                            "name": "log_Eval_Phase3_xai_zeroing_20261230_041121.txt",
+                            "type": "file",
+                            "path": "output/phase3_outputs/20261230_0348/evaluation/xai_zeroing/logs/log_Eval_Phase3_xai_zeroing_20261230_041121.txt"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "manifest.json",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_zeroing/manifest.json"
+                      },
+                      {
+                        "name": "phase3_xai_zeroing_p1_vs_p3.png",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_zeroing/phase3_xai_zeroing_p1_vs_p3.png"
+                      },
+                      {
+                        "name": "phase3_xai_zeroing_summary.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_zeroing/phase3_xai_zeroing_summary.csv"
+                      },
+                      {
+                        "name": "phase3_xai_zeroing_vs_phase1.csv",
+                        "type": "file",
+                        "path": "output/phase3_outputs/20261230_0348/evaluation/xai_zeroing/phase3_xai_zeroing_vs_phase1.csv"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "phase 3 thesis.md",
+    "type": "file",
+    "path": "phase 3 thesis.md"
+  },
+  {
+    "name": "phase1",
+    "type": "folder",
+    "path": "phase1",
+    "children": [
+      {
+        "name": "__init__.py",
+        "type": "file",
+        "path": "phase1/__init__.py"
+      },
+      {
+        "name": "download.py",
+        "type": "file",
+        "path": "phase1/download.py"
+      },
+      {
+        "name": "eda.py",
+        "type": "file",
+        "path": "phase1/eda.py"
+      },
+      {
+        "name": "evaluation.py",
+        "type": "file",
+        "path": "phase1/evaluation.py"
+      },
+      {
+        "name": "extract_features.py",
+        "type": "file",
+        "path": "phase1/extract_features.py"
+      },
+      {
+        "name": "model",
+        "type": "folder",
+        "path": "phase1/model",
+        "children": [
+          {
+            "name": "__init__.py",
+            "type": "file",
+            "path": "phase1/model/__init__.py"
+          },
+          {
+            "name": "bottleneck_mlp.py",
+            "type": "file",
+            "path": "phase1/model/bottleneck_mlp.py"
+          },
+          {
+            "name": "early_concat_xgb.py",
+            "type": "file",
+            "path": "phase1/model/early_concat_xgb.py"
+          },
+          {
+            "name": "late_fusion.py",
+            "type": "file",
+            "path": "phase1/model/late_fusion.py"
+          },
+          {
+            "name": "mirrornet.py",
+            "type": "file",
+            "path": "phase1/model/mirrornet.py"
+          },
+          {
+            "name": "unimodal_acoustic.py",
+            "type": "file",
+            "path": "phase1/model/unimodal_acoustic.py"
+          },
+          {
+            "name": "unimodal_linguistic.py",
+            "type": "file",
+            "path": "phase1/model/unimodal_linguistic.py"
+          }
+        ]
+      },
+      {
+        "name": "preprocess.py",
+        "type": "file",
+        "path": "phase1/preprocess.py"
+      },
+      {
+        "name": "utils.py",
+        "type": "file",
+        "path": "phase1/utils.py"
+      }
+    ]
+  },
+  {
+    "name": "phase2",
+    "type": "folder",
+    "path": "phase2",
+    "children": [
+      {
+        "name": "__init__.py",
+        "type": "file",
+        "path": "phase2/__init__.py"
+      },
+      {
+        "name": "app.py",
+        "type": "file",
+        "path": "phase2/app.py"
+      },
+      {
+        "name": "assets",
+        "type": "folder",
+        "path": "phase2/assets",
+        "children": [
+          {
+            "name": "MindMirror Informed Consent Form (EN).md",
+            "type": "file",
+            "path": "phase2/assets/MindMirror Informed Consent Form (EN).md"
+          },
+          {
+            "name": "MindMirror Informed Consent Form (EN).pdf",
+            "type": "file",
+            "path": "phase2/assets/MindMirror Informed Consent Form (EN).pdf"
+          },
+          {
+            "name": "MindMirror Informed Consent Form (ZH).md",
+            "type": "file",
+            "path": "phase2/assets/MindMirror Informed Consent Form (ZH).md"
+          },
+          {
+            "name": "MindMirror Informed Consent Form (ZH).pdf",
+            "type": "file",
+            "path": "phase2/assets/MindMirror Informed Consent Form (ZH).pdf"
+          },
+          {
+            "name": "app.css",
+            "type": "file",
+            "path": "phase2/assets/app.css"
+          },
+          {
+            "name": "bfi44_en.json",
+            "type": "file",
+            "path": "phase2/assets/bfi44_en.json"
+          },
+          {
+            "name": "bfi44_zh.json",
+            "type": "file",
+            "path": "phase2/assets/bfi44_zh.json"
+          },
+          {
+            "name": "favicon.png",
+            "type": "file",
+            "path": "phase2/assets/favicon.png"
+          }
+        ]
+      },
+      {
+        "name": "core",
+        "type": "folder",
+        "path": "phase2/core",
+        "children": [
+          {
+            "name": "audio_capture.py",
+            "type": "file",
+            "path": "phase2/core/audio_capture.py"
+          },
+          {
+            "name": "audio_utils.py",
+            "type": "file",
+            "path": "phase2/core/audio_utils.py"
+          },
+          {
+            "name": "config.py",
+            "type": "file",
+            "path": "phase2/core/config.py"
+          },
+          {
+            "name": "dialogue_engine.py",
+            "type": "file",
+            "path": "phase2/core/dialogue_engine.py"
+          },
+          {
+            "name": "feature_extractor.py",
+            "type": "file",
+            "path": "phase2/core/feature_extractor.py"
+          },
+          {
+            "name": "personality_engine.py",
+            "type": "file",
+            "path": "phase2/core/personality_engine.py"
+          },
+          {
+            "name": "prompt.py",
+            "type": "file",
+            "path": "phase2/core/prompt.py"
+          },
+          {
+            "name": "stream_handler.py",
+            "type": "file",
+            "path": "phase2/core/stream_handler.py"
+          }
+        ]
+      },
+      {
+        "name": "eval",
+        "type": "folder",
+        "path": "phase2/eval",
+        "children": [
+          {
+            "name": "__init__.py",
+            "type": "file",
+            "path": "phase2/eval/__init__.py"
+          },
+          {
+            "name": "eda.py",
+            "type": "file",
+            "path": "phase2/eval/eda.py"
+          },
+          {
+            "name": "evaluation.py",
+            "type": "file",
+            "path": "phase2/eval/evaluation.py"
+          },
+          {
+            "name": "utils.py",
+            "type": "file",
+            "path": "phase2/eval/utils.py"
+          }
+        ]
+      },
+      {
+        "name": "services",
+        "type": "folder",
+        "path": "phase2/services",
+        "children": [
+          {
+            "name": "admin_manager.py",
+            "type": "file",
+            "path": "phase2/services/admin_manager.py"
+          },
+          {
+            "name": "questionnaire_store.py",
+            "type": "file",
+            "path": "phase2/services/questionnaire_store.py"
+          },
+          {
+            "name": "session_manager.py",
+            "type": "file",
+            "path": "phase2/services/session_manager.py"
+          }
+        ]
+      },
+      {
+        "name": "ui",
+        "type": "folder",
+        "path": "phase2/ui",
+        "children": [
+          {
+            "name": "admin_view.py",
+            "type": "file",
+            "path": "phase2/ui/admin_view.py"
+          },
+          {
+            "name": "auth_view.py",
+            "type": "file",
+            "path": "phase2/ui/auth_view.py"
+          },
+          {
+            "name": "consent_view.py",
+            "type": "file",
+            "path": "phase2/ui/consent_view.py"
+          },
+          {
+            "name": "controller.py",
+            "type": "file",
+            "path": "phase2/ui/controller.py"
+          },
+          {
+            "name": "conversation_view.py",
+            "type": "file",
+            "path": "phase2/ui/conversation_view.py"
+          },
+          {
+            "name": "main_view.py",
+            "type": "file",
+            "path": "phase2/ui/main_view.py"
+          },
+          {
+            "name": "profile_view.py",
+            "type": "file",
+            "path": "phase2/ui/profile_view.py"
+          },
+          {
+            "name": "questionnaire_view.py",
+            "type": "file",
+            "path": "phase2/ui/questionnaire_view.py"
+          },
+          {
+            "name": "register_view.py",
+            "type": "file",
+            "path": "phase2/ui/register_view.py"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "phase3 code.md",
+    "type": "file",
+    "path": "phase3 code.md"
+  },
+  {
+    "name": "phase3",
+    "type": "folder",
+    "path": "phase3",
+    "children": [
+      {
+        "name": "__init__.py",
+        "type": "file",
+        "path": "phase3/__init__.py"
+      },
+      {
+        "name": "evaluation.py",
+        "type": "file",
+        "path": "phase3/evaluation.py"
+      },
+      {
+        "name": "inference.py",
+        "type": "file",
+        "path": "phase3/inference.py"
+      },
+      {
+        "name": "plot.py",
+        "type": "file",
+        "path": "phase3/plot.py"
+      },
+      {
+        "name": "trim.py",
+        "type": "file",
+        "path": "phase3/trim.py"
+      },
+      {
+        "name": "utils.py",
+        "type": "file",
+        "path": "phase3/utils.py"
+      }
+    ]
+  }
+]

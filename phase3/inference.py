@@ -668,13 +668,13 @@ class InferenceEngine:
 
                 zeroing_summary: dict[str, dict[str, float]] = {}
                 for j, trait in enumerate(OCEAN_COLS):
-                    d_ya = float(np.mean(ya_no_a[:, j] - y_a[:, j]))
-                    d_yl = float(np.mean(yl_no_l[:, j] - y_l[:, j]))
+                    d_ya = float(np.mean(y_a[:, j] - ya_no_a[:, j]))
+                    d_yl = float(np.mean(y_l[:, j] - yl_no_l[:, j]))
                     d_mae = float(
                         0.5 * ((mae_no_a[j] - base_mae_per_trait[j]) + (mae_no_l[j] - base_mae_per_trait[j]))
                     )
-                    d_alpha_a = float(np.mean(alpha_no_a[:, j] - alpha_t[:, j]))
-                    d_alpha_l = float(np.mean(alpha_no_l[:, j] - alpha_t[:, j]))
+                    d_alpha_a = float(np.mean(alpha_t[:, j] - alpha_no_a[:, j]))
+                    d_alpha_l = float(np.mean(alpha_t[:, j] - alpha_no_l[:, j]))
                     zeroing_summary[trait] = {
                         "delta_y_acoustic": d_ya,
                         "delta_y_linguistic": d_yl,
