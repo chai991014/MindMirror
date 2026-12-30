@@ -20,7 +20,7 @@ OCEAN_COLS: list[str] = [
 ]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_USER_DB_DIR = REPO_ROOT / "phase2/user_db/users"
+DEFAULT_USER_DB_DIR = REPO_ROOT / "phase3/user_db/users"
 DEFAULT_PHASE1_OUTPUT_DIR = REPO_ROOT / "output/phase1_outputs"
 DEFAULT_PHASE1_CKPT_DIR = DEFAULT_PHASE1_OUTPUT_DIR / "checkpoints"
 DEFAULT_PHASE1_EVAL_DIR = DEFAULT_PHASE1_OUTPUT_DIR / "evaluation"
