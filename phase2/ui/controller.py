@@ -6,7 +6,7 @@ from phase2.core.config import MAX_CONCURRENT_SESSIONS
 from phase2.services.admin_manager import (
     admin_load_key_details,
     admin_refresh_updates,
-    get_admin_key,
+    build_admin_completion_stats_markdown,
     get_key_consent,
     get_key_language,
     get_key_voice_gender,
@@ -109,6 +109,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
+            gr.skip(),
             *no_admin_skip,
             *no_voice_skip,
         )
@@ -117,6 +118,7 @@ def continue_with_key(raw_user_key: str):
         rows, dd_upd = admin_refresh_updates()
         first_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
         profile_md, q_md, hist_md = admin_load_key_details(first_key)
+        stats_md = build_admin_completion_stats_markdown()
         return (
             gr.skip(),
             gr.update(visible=False),
@@ -132,6 +134,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(value="", visible=False),
             *no_conv_skip,
             *no_q_skip,
+            stats_md,
             rows,
             dd_upd,
             profile_md,
@@ -157,6 +160,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(value=err_msg, visible=True),
             *no_conv_skip,
             *no_q_skip,
+            gr.skip(),
             *no_admin_skip,
             *no_voice_skip,
         )
@@ -182,6 +186,7 @@ def continue_with_key(raw_user_key: str):
             v_upd[11],
             *no_conv_skip,
             *no_q_skip,
+            gr.skip(),
             *no_admin_skip,
             v_upd[12],
             v_upd[13],
@@ -211,6 +216,7 @@ def continue_with_key(raw_user_key: str):
             gr.update(value="", visible=False),
             *no_conv_skip,
             *no_q_skip,
+            gr.skip(),
             *no_admin_skip,
             *no_voice_skip,
         )
@@ -235,6 +241,7 @@ def continue_with_key(raw_user_key: str):
             v_upd[11],
             *no_conv_skip,
             *no_q_skip,
+            gr.skip(),
             *no_admin_skip,
             v_upd[12],
             v_upd[13],
@@ -266,6 +273,7 @@ def continue_with_key(raw_user_key: str):
         q_ui[10],
         *no_conv_skip,
         *q_ui[11:],
+        gr.skip(),
         *no_admin_skip,
         *no_voice_skip,
     )

@@ -293,6 +293,7 @@ def build_ui(
             fn=admin_add_user_key,
             inputs=[admin["admin_add_key_box"], admin["admin_target_key_dd"]],
             outputs=[
+                admin["admin_stats_md"],
                 admin["admin_users_table"],
                 admin["admin_target_key_dd"],
                 admin["admin_status_md"],
@@ -319,6 +320,7 @@ def build_ui(
             fn=admin_refresh_console,
             inputs=[admin["admin_target_key_dd"]],
             outputs=[
+                admin["admin_stats_md"],
                 admin["admin_users_table"],
                 admin["admin_target_key_dd"],
                 admin["admin_status_md"],
@@ -372,6 +374,7 @@ def build_ui(
                 admin["admin_pending_key_state"],
             ],
             outputs=[
+                admin["admin_stats_md"],
                 admin["admin_users_table"],
                 admin["admin_target_key_dd"],
                 admin["admin_status_md"],
@@ -484,6 +487,7 @@ def build_ui(
                 session_id_state,
                 main_ui_visible_state,
                 *q_boxes,
+                admin["admin_stats_md"],
                 admin["admin_users_table"],
                 admin["admin_target_key_dd"],
                 admin["admin_profile_md"],

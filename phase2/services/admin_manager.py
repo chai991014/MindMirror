@@ -387,12 +387,13 @@ def admin_execute_confirmed_action(action: Optional[str], target_key: Optional[s
     act = (action or "").strip().lower()
     key = normalize_user_key(target_key)
     if act == "reset":
-        rows, dd_upd, status_msg, p_md, q_md, h_md = admin_reset_key(key)
+        stats_md, rows, dd_upd, status_msg, p_md, q_md, h_md = admin_reset_key(key)
     elif act == "delete":
-        rows, dd_upd, status_msg, p_md, q_md, h_md = admin_delete_user(key)
+        stats_md, rows, dd_upd, status_msg, p_md, q_md, h_md = admin_delete_user(key)
     else:
-        rows, dd_upd, status_msg, p_md, q_md, h_md = admin_refresh_console(key)
+        stats_md, rows, dd_upd, status_msg, p_md, q_md, h_md = admin_refresh_console(key)
     return (
+        stats_md,
         rows,
         dd_upd,
         status_msg,
@@ -428,6 +429,22 @@ def build_admin_user_rows() -> list[list[str]]:
             u_status,
         ])
     return rows
+
+
+def build_admin_completion_stats_markdown() -> str:
+    completed_total = 0
+    completed_en = 0
+    completed_zh = 0
+    for k in list_all_user_keys():
+        if get_user_status(k) != "completed":
+            continue
+        completed_total += 1
+        lang = (get_key_language(k, default="en") or "en").strip().lower()
+        if lang.startswith("zh") or "中文" in lang:
+            completed_zh += 1
+        else:
+            completed_en += 1
+    return f"### **Completed Users:** `{completed_total}` (`en`: `{completed_en}`, `zh`: `{completed_zh}`)"
 
 
 def admin_refresh_updates(preferred_key: Optional[str] = None):
@@ -605,10 +622,12 @@ def admin_load_key_details(target_key: Optional[str]) -> tuple[str, str, str]:
 def admin_refresh_console(current_target_key: Optional[str]):
     preferred = normalize_user_key(current_target_key) or None
     rows, dd_upd = admin_refresh_updates(preferred_key=preferred)
+    stats_md = build_admin_completion_stats_markdown()
     selected_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
     profile_md, q_md, hist_md = admin_load_key_details(selected_key)
     status_msg = "Refreshed registered keys, profiles, BFI-44 responses, and conversation history."
     return (
+        stats_md,
         rows,
         dd_upd,
         status_msg,
@@ -622,10 +641,12 @@ def admin_add_user_key(new_raw_key: Optional[str], current_target_key: Optional[
     ok, key, msg = register_user_key(new_raw_key)
     preferred = key if ok else normalize_user_key(current_target_key) or None
     rows, dd_upd = admin_refresh_updates(preferred_key=preferred)
+    stats_md = build_admin_completion_stats_markdown()
     selected_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
     profile_md, q_md, hist_md = admin_load_key_details(selected_key)
     next_box_val = "" if ok else (new_raw_key or "")
     return (
+        stats_md,
         rows,
         dd_upd,
         msg,
@@ -641,6 +662,7 @@ def admin_reset_key(target_key: Optional[str]):
     if not key:
         rows, dd_upd = admin_refresh_updates()
         return (
+            build_admin_completion_stats_markdown(),
             rows,
             dd_upd,
             "Select a participant key to reset.",
@@ -651,9 +673,11 @@ def admin_reset_key(target_key: Optional[str]):
 
     reset_user_key_data(key)
     rows, dd_upd = admin_refresh_updates(preferred_key=key)
+    stats_md = build_admin_completion_stats_markdown()
     next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
     profile_md, q_md, hist_md = admin_load_key_details(next_key)
     return (
+        stats_md,
         rows,
         dd_upd,
         f"Conversation history, and active lease for key **`{key}`** have been reset.",
@@ -668,6 +692,7 @@ def admin_delete_user(target_key: Optional[str]):
     if not key:
         rows, dd_upd = admin_refresh_updates()
         return (
+            build_admin_completion_stats_markdown(),
             rows,
             dd_upd,
             "Select a participant key to delete.",
@@ -678,9 +703,11 @@ def admin_delete_user(target_key: Optional[str]):
 
     _ok, _norm_key, msg = delete_user_key(key)
     rows, dd_upd = admin_refresh_updates()
+    stats_md = build_admin_completion_stats_markdown()
     next_key = dd_upd.get("value") if isinstance(dd_upd, dict) else None
     profile_md, q_md, hist_md = admin_load_key_details(next_key)
     return (
+        stats_md,
         rows,
         dd_upd,
         msg,

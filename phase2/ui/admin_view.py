@@ -4,10 +4,7 @@ import gradio as gr
 def build_admin_panel():
     with gr.Column(visible=False) as admin_panel:
         gr.Markdown("## Admin Console")
-        gr.Markdown(
-            "Add participant keys to `user_db`, inspect language selections, "
-            "questionnaires, and conversation history, or reset a key."
-        )
+        admin_stats_md = gr.Markdown("**Completed Users:** `0` (`en`: `0`, `zh`: `0`)", container=True)
 
         with gr.Row(equal_height=True):
             with gr.Column(scale=3):
@@ -94,6 +91,7 @@ def build_admin_panel():
         "admin_exit_btn": admin_exit_btn,
         "admin_add_key_box": admin_add_key_box,
         "admin_add_key_btn": admin_add_key_btn,
+        "admin_stats_md": admin_stats_md,
         "admin_users_table": admin_users_table,
         "admin_target_key_dd": admin_target_key_dd,
         "admin_refresh_btn": admin_refresh_btn,
