@@ -1,0 +1,16 @@
+{
+  "trim_mode": "head_tail_trimmed",
+  "tail_guard_sec": 0.4,
+  "head_guard_sec": 0.25,
+  "min_audio_sec": 0.5,
+  "n_turns_total": 864,
+  "n_missing_wav": 0,
+  "n_missing_npz": 0,
+  "fallback_count": 0,
+  "fallback_rate_pct": 0.0,
+  "total_orig_sec": 11898.9,
+  "total_trimmed_sec": 9145.82,
+  "total_removed_sec": 2753.08,
+  "median_removed_sec": 2.5349999999999997,
+  "p90_removed_sec": 6.947000000000001
+}

@@ -1,0 +1,35 @@
+{
+  "created_at_utc": "2026-12-30T08:33:43.541476+00:00",
+  "mode": "eval_xai_share",
+  "filter_mode": "all",
+  "trim_mode": "none",
+  "tail_guard_sec": null,
+  "fallback_count": 0,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "n_subjects": 22,
+  "n_turns_used": 864,
+  "missing_npz_count": 0,
+  "scaler_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
+  "scaler_sha256": "971a8112d5a324b2c6bb5da55611e2f51323d75e553fe8413e554de1cb1cb07a",
+  "xai_stats_source": "checkpoint:mirrornet.pt:xai_stats",
+  "input_clip": null,
+  "output_clip": [
+    0.0,
+    1.0
+  ],
+  "z_max_abs": 211.4439239501953,
+  "z_p99_abs": 6.491580286026016,
+  "mean_norm_a": 8.519745826721191,
+  "mean_norm_l": 0.5261893272399902,
+  "artifacts": {
+    "share_csv": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\20261230_1623\\evaluation\\xai_share\\phase3_xai_share_by_trait.csv",
+    "vs_phase1_csv": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\20261230_1623\\evaluation\\xai_share\\phase3_xai_share_vs_phase1.csv",
+    "vs_phase1_png": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\20261230_1623\\evaluation\\xai_share\\phase3_xai_share_p1_vs_p3.png"
+  }
+}

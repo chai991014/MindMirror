@@ -1,0 +1,31 @@
+{
+  "created_at_utc": "2026-12-30T08:33:40.889915+00:00",
+  "mode": "eval_loso",
+  "filter_mode": "all",
+  "trim_mode": "none",
+  "tail_guard_sec": null,
+  "fallback_count": 0,
+  "ocean_cols": [
+    "openness",
+    "conscientiousness",
+    "extraversion",
+    "agreeableness",
+    "neuroticism"
+  ],
+  "n_subjects": 22,
+  "n_turns_used": 864,
+  "missing_npz_count": 0,
+  "scaler_path": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase1_outputs\\checkpoints\\acoustic_scaler.joblib",
+  "scaler_sha256": "971a8112d5a324b2c6bb5da55611e2f51323d75e553fe8413e554de1cb1cb07a",
+  "xai_stats_source": "phase2_native_scores_jsonl",
+  "input_clip": null,
+  "output_clip": [
+    0.0,
+    1.0
+  ],
+  "artifacts": {
+    "summary_csv": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\20261230_1623\\evaluation\\loso\\phase3_loso_summary.csv",
+    "influence_csv": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\20261230_1623\\evaluation\\loso\\phase3_loso_influence.csv",
+    "influence_png": "C:\\Users\\chai9\\Desktop\\MindMirror\\output\\phase3_outputs\\20261230_1623\\evaluation\\loso\\phase3_loso_influence.png"
+  }
+}
