@@ -116,7 +116,7 @@ def _build_engine(cfg: dict[str, Any]) -> Any:
         "filter_mode": cfg["filter_mode"],
         "user_keys": cfg["user_keys"],
         "require_completed_questionnaire": cfg["require_completed_questionnaire"],
-        "require_completed_user_status": cfg.get("require_completed_user_status", True),
+        "require_completed_user_status": cfg["require_completed_user_status"],
         "require_complete_mirrornet": cfg["require_complete_mirrornet"],
         "scaler_filename": cfg["scaler_filename"],
         "expected_scaler_sha256": cfg.get("expected_scaler_sha256"),
@@ -174,7 +174,7 @@ def _load_subjects_with_guardrail(cfg: dict[str, Any]) -> list[dict[str, Any]]:
         filter_mode=filter_mode,
         user_keys=cfg["user_keys"],
         require_completed_questionnaire=bool(cfg["require_completed_questionnaire"]),
-        require_completed_user_status=bool(cfg.get("require_completed_user_status", True)),
+        require_completed_user_status=bool(cfg["require_completed_user_status"]),
         require_complete_mirrornet=bool(cfg["require_complete_mirrornet"]),
     )
     if not subjects:

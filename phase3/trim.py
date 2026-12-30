@@ -326,7 +326,7 @@ def run_trim_and_extract_variant(
         filter_mode=str(active_cfg["filter_mode"]),
         user_keys=active_cfg["user_keys"],
         require_completed_questionnaire=bool(active_cfg["require_completed_questionnaire"]),
-        require_completed_user_status=bool(cfg.get("require_completed_user_status", True)),
+        require_completed_user_status=bool(active_cfg["require_completed_user_status", True]),
         require_complete_mirrornet=bool(active_cfg["require_complete_mirrornet"]),
     )
     if not subjects:

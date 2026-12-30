@@ -586,7 +586,7 @@ class InferenceEngine:
             filter_mode=self.cfg["filter_mode"],
             user_keys=self.cfg["user_keys"],
             require_completed_questionnaire=self.cfg["require_completed_questionnaire"],
-            require_completed_user_status=bool(self.cfg.get("require_completed_user_status", True)),
+            require_completed_user_status=bool(self.cfg["require_completed_user_status"]),
             require_complete_mirrornet=self.cfg["require_complete_mirrornet"],
         )
         if not subjects:
